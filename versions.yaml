@@ -20,3 +20,7 @@ mc_sha256: 01f866e9c5f9b87c2b09116fa5d7c06695b106242d829a8bb32990c00312e891
 
 # Application
 postgres_version: "17.11"
+
+# Stratégies S2 et S3 (ADR 0006) : WAL-G, archive wal-g-pg-22.04-amd64.tar.gz de la release GitHub
+walg_version: v3.0.10
+walg_sha256: 5dac31ca337fda10a0e22cf722ee751cd64d4b972fb99fe3cedac1f73f5a2fa4
