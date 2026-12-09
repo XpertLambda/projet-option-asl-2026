@@ -32,7 +32,13 @@ Règles associées :
 - Archive `wal-g-pg-22.04-amd64.tar.gz` de la version 3.0.10 : empreinte SHA-256 calculée identique à celle
   publiée, `5dac31ca337fda10a0e22cf722ee751cd64d4b972fb99fe3cedac1f73f5a2fa4`.
 - Le binaire s'exécute dans l'image `postgres:17.11` (Debian 13) : `wal-g --version` répond `v3.0.10`.
-- Non testé : l'écriture vers MinIO, l'archivage et la restauration (J4).
+- Écriture vers MinIO, archivage continu, sauvegarde de base et reprise sur cluster-b testés le 09/12/2026 sur 20 000
+  lignes (`k8s/app/archivage-wal.sh`, `k8s/app/reprise-wal.sh`, `scripts/restore-s3.sh`) : PostgreSQL démarre depuis
+  `backup-fetch LATEST`, rejoue les WAL archivés, est promu, le contrôle de cohérence strict réussit.
+- Mise en oeuvre retenue : binaire déposé sur les VM (`infra/install-walg.sh`, version et empreinte dans
+  `versions.yaml`) et monté en lecture seule dans les pods ; bucket `pgbackups` et utilisateur dédié
+  (`infra/install-minio-pg.sh`) ; un préfixe par essai, car les noms de segments de deux instances de cluster-a se
+  chevauchent. La même archive sert à S2 : `wal-g st put` envoie les dumps de `pg_dump`.
 
 ## Alternative étudiée
 pgBackRest : écarté pour ce projet parce qu'il demande une image PostgreSQL construite par le groupe et
@@ -46,4 +52,4 @@ un volume copié dans MinIO.
 ## Conséquences
 - Un composant de plus sur cluster-a, et un script de restauration propre à S3 sur cluster-b.
 - RPO attendu : au plus 60 s environ (`archive_timeout`), à mesurer.
-- Non fait à ce stade : aucun archivage n'est configuré sur la plateforme.
+- L'archivage n'est activé que pour les essais S3 (`k8s/app/archivage-wal.sh`) ; la plateforme de base n'archive pas.

@@ -26,7 +26,7 @@ Décalage `d = t0 - T_b`, mesuré depuis le début de la sauvegarde.
 | S1-15 | 1 min 30, 7 min 30, 13 min 30 | 3 par décalage, plus 1 chauffe |
 | S1-60 | 30 min (milieu de la période) | 3 |
 | S2 | 1 min 30, 13 min 30 | 3 par décalage, plus 1 chauffe |
-| S3 | pas de décalage : sinistre 10, 30 et 50 s après la dernière bascule de segment | 1 par instant, plus 1 chauffe |
+| S3 | pas de décalage : sinistre 10, 30 et 50 s après la fermeture du segment de WAL qui suit la sauvegarde de base | 3 par instant, plus 1 chauffe |
 
 Les décalages d'une série sont entrelacés (par exemple 1,5 ; 7,5 ; 13,5 ; puis de nouveau) pour que la dérive de
 l'hôte ne se confonde pas avec le décalage. La chauffe est enregistrée et écartée de l'analyse.
@@ -67,7 +67,7 @@ est donc `d` moins quelques secondes (7 s en calibration).
 6. Attente de la visibilité depuis cluster-b, puis de l'instant `T_b + d`.
 7. `make disaster CONFIRM_DISASTER=yes`.
 8. `./scripts/restore.sh <nom_de_la_sauvegarde>` (la sauvegarde est donnée explicitement).
-9. Résultat ajouté à `results/runs.csv`.
+9. Résultat ajouté à `results/mesures.csv` (`scripts/measure.sh` enchaîne ces étapes pour un essai, `scripts/measure-all.sh` pour toute la matrice).
 
 Cette procédure (étapes 2 à 6 et 8) a été répétée à blanc le 25/11, cluster-a conservé.
 
@@ -101,18 +101,42 @@ et restauration environ 1 min 15), plus le décalage.
 |-------|---------------|
 | S1-15 (9 essais et 1 chauffe) | 1 h 50 |
 | S1-60 (3 essais) | 1 h 40 |
-| S2 (6 essais et 1 chauffe) | 1 h 15 (restauration `pg_restore` non calibrée) |
-| S3 (3 essais et 1 chauffe) | 30 min (non calibrée) |
-| **Total** | **environ 5 h 15**, avec 20 % de marge environ 6 h 20 : deux à trois sessions |
+| S2 (6 essais et 1 chauffe) | 1 h 15 |
+| S3 (9 essais et 1 chauffe) | 55 min |
+| **Total** | **30 essais, environ 5 h 50** (hors essais refaits) |
 
 ## 11. Responsables
 Selon `docs/plan.md` : stratégies S1, S2, S3 : Amer EL JIBBAWE ; scripts de mesure et d'analyse : Ali TERRO ;
 hôte et reconstruction : Ahmad SAAD.
 
-## 12. Reste à faire au J4 avant la première mesure
-- S2 (CronJob et restauration) et S3 (archivage et restauration), puis leur calibration.
-- `scripts/measure.sh` (enchaîne les étapes de la section 6) et `scripts/analyse.py`.
-- Colonnes à ajouter à `results/runs.csv` : série, décalage, chauffe, validité et raison.
+## 12. Outillage (écrit le 09/12/2026)
+S2 : `k8s/app/pgdump-cronjob.yaml`, `scripts/restore-s2.sh`. S3 : `k8s/app/archivage-wal.sh`, `k8s/app/reprise-wal.sh`,
+`scripts/restore-s3.sh`. Communs : `infra/install-walg.sh`, `infra/install-minio-pg.sh`, `scripts/measure.sh`,
+`scripts/measure-all.sh`, `scripts/analyse.py`. Résultats : `results/mesures.csv`, analyse dans `resultats.md`.
 
 ## Modifications
-Aucune depuis l'arrêt du protocole.
+Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes modifiées par la première entrée.
+
+**09/12/2026**
+- **Fichier des résultats.** Les mesures vont dans `results/mesures.csv`, pas dans `results/runs.csv` (qui reste le
+  journal des démonstrations du J3). Colonnes : `essai`, `date`, `serie`, `decalage_prevu_s`, `repetition`, `chauffe`,
+  `valide`, `raison`, `sauvegarde`, `decalage_mesure_s`, `t0`, `t1`, `rto_s`, `rto_ecriture_s`, `rpo_s`,
+  `lignes_restaurees`, `duree_sauvegarde_s`, `taille_sauvegarde_octets`, `cpu_moyen_pct`, `cpu_max_pct`,
+  `statut_coherence`, `last_value`, `commit`. Un essai invalide est une ligne `valide=non` avec sa raison, puis refait.
+- **S3 : 3 répétitions par instant** (9 essais et une chauffe), et non un seul essai par instant : la règle de
+  l'enseignant demande au moins 3 répétitions par condition.
+- **Définitions.** Durée de la sauvegarde : du déclenchement à la fin, sur l'horloge de l'hôte. Taille : volume copié par
+  Kopia (S1), taille du dump (S2), taille compressée de la sauvegarde de base (S3). RPO attendu : le décalage mesuré,
+  moins quelques secondes (S1, S2) ; le temps écoulé depuis la fermeture du segment (S3).
+- **S2.** Le CronJob est créé à chaque essai et suspendu ; le dump est envoyé à MinIO avec `wal-g st put` sans
+  compression (le format `-Fc` est déjà compressé). La reprise déploie sur cluster-b une base vide, écrivain à 0
+  réplique, puis restaure avec `pg_restore` : déploiement de PostgreSQL, téléchargement et restauration comptent dans le RTO.
+- **S3.** `archive_mode`, `archive_command` (`wal-g wal-push`) et `archive_timeout = 60 s` sont actifs dès le
+  déploiement (le pré-remplissage est donc archivé aussi). La sauvegarde de base (`wal-g backup-push`) est suivie de
+  `pg_switch_wal()` : la fermeture de ce segment est la référence des phases. La reprise démarre PostgreSQL depuis
+  `LATEST` puis rejoue tous les WAL archivés ; elle est terminée quand `pg_is_in_recovery()` est faux. Un préfixe
+  S3 distinct par essai évite le chevauchement des noms de segments entre deux instances de cluster-a.
+  **Limite :** la sauvegarde de base date de moins de 2 minutes au moment du sinistre, le volume de WAL à rejouer est
+  donc minime : le RTO de S3 mesuré est un minimum, il croît avec l'âge de la sauvegarde de base.
+- **Enseignant.** Le protocole n'a pas été vu par l'enseignant avant les mesures : le groupe a décidé le 09/12 de
+  mesurer sans attendre. Si l'enseignant demande des changements, les essais concernés seront refaits.
