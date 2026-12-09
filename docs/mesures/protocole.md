@@ -125,6 +125,10 @@ Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes
   `scripts/measure.sh` supprime désormais le namespace avant la reconstruction de cluster-a. Les 20 essais déjà faits
   (S1-15 complète, S2 jusqu'à la répétition 2) sont conservés dans `docs/preuves/J4/serie-preliminaire/` et ne sont
   pas utilisés dans l'analyse.
+- **Seuil d'occupation du swap relevé à 1 Go (10/12, 00:45).** Pendant la série refaite, l'occupation est montée de 2 Mo à
+  175 Mo en 5 heures (le noyau déplace des pages inactives pour agrandir son cache disque : 5 Go de mémoire
+  disponibles, `si` et `so` à 0). Le critère qui compte reste l'absence d'activité de swap ; le seuil d'occupation
+  de 256 Mo aurait bloqué la série sans raison valable.
 - **Contrôle du swap (ajouté en cours de série, 20:55).** « Pas de swap en cours » est contrôlé sur l'activité : aucun
   échange (`si` et `so` de `vmstat` à 0 sur 4 s) et moins de 256 Mo occupés. Le contrôle initial exigeait 0 Mo occupé et
   a refusé 6 tentatives (2 essais de S1-15, répétitions 2 et 3) à cause de 2,8 Mo restés dans le swap, sans activité,

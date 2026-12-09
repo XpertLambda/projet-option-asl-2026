@@ -44,11 +44,11 @@ trap 'on_err $LINENO' ERR
 log "Essai $ESSAI : série $SERIE, décalage $OFF s, répétition $REP, chauffe $CHAUFFE, $ROWS lignes, commit $(git -C "$REPO" rev-parse --short HEAD)"
 
 ETAPE="conditions de l'hôte"
-# Pas de swap en cours : aucune activité de swap (si, so) sur 4 s et moins de 256 Mo occupés. Quelques Mo restés
+# Pas de swap en cours : aucune activité de swap (si, so) sur 4 s et moins de 1024 Mo occupés. Quelques Mo restés
 # dans le swap sans activité ne gênent pas la mesure.
 read -r SWAP_SI SWAP_SO < <(vmstat 1 5 | awk 'NR>3 {si+=$7; so+=$8} END {print si+0, so+0}')
 SWAP_OCCUPE="$(free -m | awk '/^Swap/ {print $3}')"
-(( SWAP_SI == 0 && SWAP_SO == 0 && SWAP_OCCUPE < 256 )) || invalide "swap sur l'hôte (si=$SWAP_SI so=$SWAP_SO occupé=$SWAP_OCCUPE Mo)"
+(( SWAP_SI == 0 && SWAP_SO == 0 && SWAP_OCCUPE < 1024 )) || invalide "swap sur l'hôte (si=$SWAP_SI so=$SWAP_SO occupé=$SWAP_OCCUPE Mo)"
 "$REPO/infra/check-host.sh" >/dev/null || invalide "contrôle de l'hôte en échec (infra/check-host.sh)"
 info "swap : activité nulle, $SWAP_OCCUPE Mo occupés ; hôte prêt, charge $(cut -d' ' -f1-3 /proc/loadavg)"
 
