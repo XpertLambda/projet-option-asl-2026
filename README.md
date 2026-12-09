@@ -153,3 +153,16 @@ make prefill ROWS=1000000            # vide puis remplit events sur cluster-a (d
 
 ## Preuves
 `docs/preuves/<jalon>/` : sorties de commandes et durées de chaque jalon.
+
+## Mesures du J4
+Protocole : `docs/mesures/protocole.md` ; résultats : `results/mesures.csv`, analyse dans `docs/mesures/resultats.md`.
+```bash
+CONFIRM_DISASTER=yes ./scripts/measure.sh S1-15 450 1 non   # un essai : série, décalage (s), répétition, chauffe
+CONFIRM_DISASTER=yes setsid nohup ./scripts/measure-all.sh > ~/.cache/projet/mesures/mesure-all.txt 2>&1 &
+                                     # toute la matrice (environ 6 h), reprenable, à lancer détaché
+make analyse                         # médianes, minimum et maximum, graphiques SVG
+```
+Chaque essai détruit puis reconstruit cluster-a (jamais `backup`) ; l'hôte doit rester allumé et au repos.
+`ROWS=20000` permet une répétition à blanc (avec `MESURES_CSV` vers un autre fichier). Pour S2 et S3 :
+`./infra/install-walg.sh <cluster>` et `./infra/install-minio-pg.sh` préparent WAL-G et le bucket `pgbackups` ;
+`scripts/restore-s2.sh` et `scripts/restore-s3.sh` font les reprises sur cluster-b.

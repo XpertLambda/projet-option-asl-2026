@@ -10,6 +10,7 @@
 # t0 et la dernière écriture viennent de scripts/disaster.sh (~/.cache/projet/last-disaster.env).
 # Les essais réels (sinistre non à blanc) sont ajoutés à results/runs.csv, une seule fois par sinistre : une
 # restauration relancée ensuite remet l'application en service sans nouvel enregistrement (son RTO serait faux).
+# RECORD=no : n'écrit rien dans results/runs.csv (utilisé par scripts/measure.sh, qui écrit results/mesures.csv).
 # Usage : ./scripts/restore.sh [nom_de_sauvegarde]
 set -euo pipefail
 source "$(dirname "$0")/../infra/lib.sh"
@@ -118,7 +119,9 @@ B_DUR=""; [[ -n "$b_start" && -n "$b_end" ]] && B_DUR="$(( $(date -d "$b_end" +%
 B_SIZE="$("${K[@]}" -n velero get podvolumebackup -l "velero.io/backup-name=$BACKUP" -o jsonpath='{.items[*].status.progress.totalBytes}' 2>/dev/null | awk '{s=0; for(i=1;i<=NF;i++) s+=$i; if (NF) print s}')"
 
 # Enregistrement (essais réels seulement)
-if [[ "$DESTROYED" != yes ]]; then
+if [[ "${RECORD:-yes}" != yes ]]; then
+  info "enregistrement désactivé (RECORD=no) : l'appelant note l'essai"
+elif [[ "$DESTROYED" != yes ]]; then
   info "essai à blanc (cluster-a non détruit) : non enregistré dans results/runs.csv"
 elif [[ -n "$RECORDED" ]]; then
   info "ce sinistre est déjà enregistré (essai $RECORDED de results/runs.csv) : rien n'est ajouté, le RTO affiché ne compte pas"
