@@ -32,13 +32,14 @@ deja_valide() {  # série décalage répétition chauffe
 
 total="$(plan | wc -l)"; n=0; abandons=0; debut=$SECONDS
 log "Mesures : $total essais prévus, commit $(git -C "$REPO" rev-parse --short HEAD), résultats dans $CSV"
-while read -r serie off rep chauffe; do
+# La liste des essais passe par le descripteur 3 : un essai (ssh, make) ne peut pas la consommer
+while read -r serie off rep chauffe <&3; do
   n=$((n + 1))
   if deja_valide "$serie" "$off" "$rep" "$chauffe"; then echo "[$n/$total] $serie +${off}s rép. $rep : déjà valide, sauté"; continue; fi
   ok=no
   for tentative in 1 2 3; do
     echo "[$n/$total] $(date +%T) $serie +${off}s rép. $rep chauffe $chauffe, tentative $tentative (écoulé $(( (SECONDS - debut) / 60 )) min)"
-    if "$REPO/scripts/measure.sh" "$serie" "$off" "$rep" "$chauffe" > /dev/null 2>&1; then ok=yes; break; fi
+    if "$REPO/scripts/measure.sh" "$serie" "$off" "$rep" "$chauffe" > /dev/null 2>&1 < /dev/null; then ok=yes; break; fi
     echo "   essai invalide : $(tail -1 "$CSV" | cut -d, -f8)"
   done
   if [[ "$ok" == yes ]]; then abandons=0; echo "   enregistré : $(tail -1 "$CSV" | cut -d, -f3,4,5,13,15,21)"
@@ -46,5 +47,5 @@ while read -r serie off rep chauffe; do
     abandons=$((abandons + 1)); echo "   ABANDONNÉ après 3 tentatives ($abandons de suite)"
     (( abandons < 3 )) || { echo "TROIS ESSAIS ABANDONNÉS DE SUITE : arrêt"; exit 1; }
   fi
-done < <(plan)
+done 3< <(plan)
 echo "Terminé à $(date +%T), durée $(( (SECONDS - debut) / 60 )) min"
