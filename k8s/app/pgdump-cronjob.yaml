@@ -1,0 +1,55 @@
+# Stratégie S2 : pg_dump de la base toutes les 15 minutes, envoyé à MinIO (bucket pgbackups, dumps/<nom du Job>.dump)
+# avec "wal-g st" (binaire monté depuis /opt/projet/bin, infra/install-walg.sh). Format personnalisé (-Fc), déjà
+# compressé : envoi sans compression. Les mesures déclenchent un Job à la main :
+#   kubectl -n app create job pgdump-<essai> --from=cronjob/pgdump
+# @POSTGRES_VERSION@ est remplacé au déploiement.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pgdump
+  namespace: app
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: dump
+              image: postgres:@POSTGRES_VERSION@
+              command: ["sh", "-ec"]
+              args:
+                - |
+                  export PGHOST=postgres PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB" PGPASSWORD="$POSTGRES_PASSWORD"
+                  debut=$(date +%s.%N)
+                  pg_dump -Fc -f /tmp/dump
+                  fin_dump=$(date +%s.%N)
+                  /opt/projet/bin/wal-g st put --no-compress --no-encrypt /tmp/dump "dumps/$JOB_NAME.dump"
+                  echo "DUMP nom=$JOB_NAME debut=$debut fin_dump=$fin_dump fin=$(date +%s.%N) octets=$(stat -c %s /tmp/dump)"
+              env:
+                - name: JOB_NAME
+                  valueFrom: { fieldRef: { fieldPath: "metadata.labels['job-name']" } }
+                - name: POSTGRES_USER
+                  valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+                - name: POSTGRES_PASSWORD
+                  valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+                - name: POSTGRES_DB
+                  valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_DB } }
+              envFrom:
+                - secretRef: { name: pg-s3 }
+              volumeMounts:
+                - { name: bin, mountPath: /opt/projet/bin, readOnly: true }
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 512Mi }
+          volumes:
+            - name: bin
+              hostPath: { path: /opt/projet/bin, type: Directory }
+            - name: tmp
+              emptyDir: {}

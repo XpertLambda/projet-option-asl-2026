@@ -3,6 +3,7 @@
 # Le mot de passe PostgreSQL est généré une fois dans ~/.config/projet/ (hors Git) et
 # injecté dans un Secret Kubernetes au déploiement.
 # Usage : ./k8s/app/deploy.sh <cluster-a|cluster-b>
+# PG_REPLICAS=0 et WRITER_REPLICAS=0 déploient sans démarrer PostgreSQL ou l'écrivain (reprises S2 et S3 sur cluster-b).
 set -euo pipefail
 source "$(dirname "$0")/../../infra/lib.sh"
 
@@ -23,9 +24,9 @@ source "$CONF_DIR/postgres.env"
 "${K[@]}" -n app create secret generic postgres-credentials \
   --from-literal=POSTGRES_USER=app --from-literal=POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
   --from-literal=POSTGRES_DB=app --dry-run=client -o yaml | "${K[@]}" apply -f - >/dev/null
-for f in postgres writer; do
-  sed "s|@POSTGRES_VERSION@|$PG|g" "$REPO_DIR/k8s/app/$f.yaml" | "${K[@]}" apply -f - >/dev/null
-done
-"${K[@]}" -n app rollout status statefulset/postgres --timeout="$WAIT_TIMEOUT" | sed 's/^/   /'
-"${K[@]}" -n app rollout status deployment/writer --timeout="$WAIT_TIMEOUT" | sed 's/^/   /'
+PGR="${PG_REPLICAS:-1}"; WR="${WRITER_REPLICAS:-1}"
+sed -e "s|@POSTGRES_VERSION@|$PG|g" -e "s|^  replicas: 1$|  replicas: $PGR|" "$REPO_DIR/k8s/app/postgres.yaml" | "${K[@]}" apply -f - >/dev/null
+sed -e "s|@POSTGRES_VERSION@|$PG|g" -e "s|^  replicas: 1$|  replicas: $WR|" "$REPO_DIR/k8s/app/writer.yaml" | "${K[@]}" apply -f - >/dev/null
+if (( PGR > 0 )); then "${K[@]}" -n app rollout status statefulset/postgres --timeout="$WAIT_TIMEOUT" | sed 's/^/   /'; fi
+if (( WR > 0 )); then "${K[@]}" -n app rollout status deployment/writer --timeout="$WAIT_TIMEOUT" | sed 's/^/   /'; fi
 "${K[@]}" -n app get pods,pvc | sed 's/^/   /'

@@ -1,0 +1,41 @@
+# Reprise S2 sur cluster-b : télécharge le dump choisi depuis MinIO puis le restaure dans la base vide avec pg_restore.
+# @POSTGRES_VERSION@ et @DUMP@ (nom de l'objet, sans dumps/ ni .dump) sont remplacés par scripts/restore-s2.sh.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pgrestore
+  namespace: app
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: restore
+          image: postgres:@POSTGRES_VERSION@
+          command: ["sh", "-ec"]
+          args:
+            - |
+              export PGHOST=postgres PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB" PGPASSWORD="$POSTGRES_PASSWORD"
+              debut=$(date +%s.%N)
+              /opt/projet/bin/wal-g st get --no-decompress --no-decrypt "dumps/@DUMP@.dump" /tmp/dump
+              fin_telechargement=$(date +%s.%N)
+              pg_restore --no-owner --clean --if-exists -d "$POSTGRES_DB" /tmp/dump
+              echo "RESTAURATION dump=@DUMP@ debut=$debut fin_telechargement=$fin_telechargement fin=$(date +%s.%N)"
+          env:
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_USER } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_PASSWORD } }
+            - name: POSTGRES_DB
+              valueFrom: { secretKeyRef: { name: postgres-credentials, key: POSTGRES_DB } }
+          envFrom:
+            - secretRef: { name: pg-s3 }
+          volumeMounts:
+            - { name: bin, mountPath: /opt/projet/bin, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: bin
+          hostPath: { path: /opt/projet/bin, type: Directory }
+        - name: tmp
+          emptyDir: {}
