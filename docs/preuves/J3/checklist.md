@@ -1,10 +1,10 @@
 # Checklist J3 : MVP (sauvegarde planifiée, sinistre, restauration)
 
-Établie le 23/11/2026, mise à jour les 25 et 27/11/2026. Échéance du jalon : mardi 15/12/2026 18:00.
+Établie le 23/11/2026, mise à jour les 25/11, 27/11 et 09/12/2026. Échéance du jalon : mardi 15/12/2026 18:00.
 
-**Statut au 27/11/2026 : J3 en cours de test, non validé.** Un tag `J3` posé le 25/11 sur `6381e2a` a été retiré le 27/11
-à la demande du groupe ; il sera posé de nouveau quand le groupe validera le jalon. « Fait » ci-dessous veut dire
-réalisé et essayé, pas validé.
+**Statut : J3 validé par le groupe le 09/12/2026**, avant l'échéance, après une période de test du 27/11 au 09/12.
+Un premier tag `J3`, posé le 25/11 sur `6381e2a`, avait été retiré le 27/11 à la demande du groupe pendant ces tests ;
+le tag `J3` est posé de nouveau le 09/12 sur le commit qui contient cette checklist.
 
 Critère du jalon : sauvegarde planifiée, destruction totale de `cluster-a`, restauration complète sur `cluster-b`, données
 vérifiées, avec preuves.

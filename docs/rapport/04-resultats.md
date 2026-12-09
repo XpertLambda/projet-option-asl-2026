@@ -1,6 +1,7 @@
 # 4. Résultats au J3
 
-Au 27/11, le J3 est **en cours de test** : le scénario fonctionne, le groupe ne l'a pas encore validé.
+Le J3 a été **validé par le groupe le 09/12/2026** après une période de test depuis le 27/11 ; les résultats ci-dessous
+sont ceux des quatre démonstrations du 23 au 27/11.
 
 ## Ce qui fonctionne
 | Capacité | Preuve (`../preuves/`) |
