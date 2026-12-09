@@ -1,0 +1,32 @@
+== [19:43:34] Mesures : 30 essais prévus, commit 92733dc, résultats dans /home/user/projet_option/src/results/mesures.csv
+[1/30] S1-15 +450s rép. 0 : déjà valide, sauté
+[2/30] 19:43:34 S1-15 +90s rép. 1 chauffe non, tentative 1 (écoulé 0 min)
+   enregistré : S1-15,90,1,34.840,82.000,ok
+[3/30] 19:59:47 S1-15 +450s rép. 1 chauffe non, tentative 1 (écoulé 16 min)
+   enregistré : S1-15,450,1,34.601,441.000,ok
+[4/30] 20:14:25 S1-15 +810s rép. 1 chauffe non, tentative 1 (écoulé 30 min)
+   enregistré : S1-15,810,1,34.559,802.000,ok
+[5/30] 20:44:02 S1-15 +90s rép. 2 chauffe non, tentative 1 (écoulé 60 min)
+   enregistré : S1-15,90,2,34.879,82.000,ok
+[6/30] 20:52:43 S1-15 +450s rép. 2 chauffe non, tentative 1 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[6/30] 20:52:43 S1-15 +450s rép. 2 chauffe non, tentative 2 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[6/30] 20:52:43 S1-15 +450s rép. 2 chauffe non, tentative 3 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+   ABANDONNÉ après 3 tentatives (1 de suite)
+[7/30] 20:52:43 S1-15 +810s rép. 2 chauffe non, tentative 1 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[7/30] 20:52:43 S1-15 +810s rép. 2 chauffe non, tentative 2 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[7/30] 20:52:43 S1-15 +810s rép. 2 chauffe non, tentative 3 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+   ABANDONNÉ après 3 tentatives (2 de suite)
+[8/30] 20:52:43 S1-15 +90s rép. 3 chauffe non, tentative 1 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[8/30] 20:52:43 S1-15 +90s rép. 3 chauffe non, tentative 2 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+[8/30] 20:52:43 S1-15 +90s rép. 3 chauffe non, tentative 3 (écoulé 69 min)
+   essai invalide : swap utilisé sur l'hôte
+   ABANDONNÉ après 3 tentatives (3 de suite)
+TROIS ESSAIS ABANDONNÉS DE SUITE : arrêt

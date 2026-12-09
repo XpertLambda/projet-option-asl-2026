@@ -52,6 +52,12 @@ SWAP_OCCUPE="$(free -m | awk '/^Swap/ {print $3}')"
 "$REPO/infra/check-host.sh" >/dev/null || invalide "contrôle de l'hôte en échec (infra/check-host.sh)"
 info "swap : activité nulle, $SWAP_OCCUPE Mo occupés ; hôte prêt, charge $(cut -d' ' -f1-3 /proc/loadavg)"
 
+# cluster-b propre avant l'essai, hors de la fenêtre chronométrée : l'application laissée par l'essai précédent
+# serait sinon supprimée pendant la reprise (15 à 45 s mesurées le 09/12) et compterait dans le RTO.
+ETAPE="nettoyage de cluster-b"
+"${KUB[@]}" delete namespace app --ignore-not-found --wait=true --timeout="$WAIT_TIMEOUT" >/dev/null
+info "cluster-b sans namespace app"
+
 ETAPE="reconstruction de cluster-a"
 "$REPO/infra/destroy-vm.sh" cluster-a
 make --no-print-directory -C "$REPO" up

@@ -1,0 +1,27 @@
+== [20:53:47] Mesures : 30 essais prévus, commit 1cc58f0, résultats dans /home/user/projet_option/src/results/mesures.csv
+[1/30] S1-15 +450s rép. 0 : déjà valide, sauté
+[2/30] S1-15 +90s rép. 1 : déjà valide, sauté
+[3/30] S1-15 +450s rép. 1 : déjà valide, sauté
+[4/30] S1-15 +810s rép. 1 : déjà valide, sauté
+[5/30] S1-15 +90s rép. 2 : déjà valide, sauté
+[6/30] 20:53:47 S1-15 +450s rép. 2 chauffe non, tentative 1 (écoulé 0 min)
+   enregistré : S1-15,450,2,34.382,441.000,ok
+[7/30] 21:10:31 S1-15 +810s rép. 2 chauffe non, tentative 1 (écoulé 16 min)
+   enregistré : S1-15,810,2,35.471,801.000,ok
+[8/30] 21:30:31 S1-15 +90s rép. 3 chauffe non, tentative 1 (écoulé 36 min)
+   enregistré : S1-15,90,3,34.791,81.000,ok
+[9/30] 21:37:56 S1-15 +450s rép. 3 chauffe non, tentative 1 (écoulé 44 min)
+   enregistré : S1-15,450,3,35.406,441.000,ok
+[10/30] 21:51:47 S1-15 +810s rép. 3 chauffe non, tentative 1 (écoulé 58 min)
+   enregistré : S1-15,810,3,35.535,802.000,ok
+[11/30] 22:11:24 S2 +90s rép. 0 chauffe oui, tentative 1 (écoulé 77 min)
+   enregistré : S2,90,0,32.456,88.999,ok
+[12/30] 22:18:34 S2 +90s rép. 1 chauffe non, tentative 1 (écoulé 84 min)
+   enregistré : S2,90,1,32.690,90.000,ok
+[13/30] 22:25:54 S2 +810s rép. 1 chauffe non, tentative 1 (écoulé 92 min)
+   enregistré : S2,810,1,32.159,810.000,ok
+[14/30] 22:44:19 S2 +90s rép. 2 chauffe non, tentative 1 (écoulé 110 min)
+   enregistré : S2,90,2,63.632,90.000,ok
+[15/30] 22:52:20 S2 +810s rép. 2 chauffe non, tentative 1 (écoulé 118 min)
+   enregistré : S2,810,2,31.892,810.000,ok
+[16/30] 23:12:26 S2 +90s rép. 3 chauffe non, tentative 1 (écoulé 138 min)

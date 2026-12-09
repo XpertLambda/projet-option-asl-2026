@@ -118,6 +118,13 @@ S2 : `k8s/app/pgdump-cronjob.yaml`, `scripts/restore-s2.sh`. S3 : `k8s/app/archi
 Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes modifiées par la première entrée.
 
 **09/12/2026**
+- **cluster-b nettoyé avant l'essai (23:15) : toute la série est refaite.** La suppression du namespace `app` laissé par
+  l'essai précédent se faisait dans la reprise, donc dans la fenêtre chronométrée du RTO. Mesure : 15,9 s (S2, base de
+  1 000 000 de lignes, écrivain en marche), plus de 30 s dans le pire cas ; en situation réelle cluster-b est propre.
+  Ce coût gonflait le RTO de S1 (environ 35 s), de S2 (32 s dont 16 s de nettoyage, et un essai à 63,6 s) et de S3.
+  `scripts/measure.sh` supprime désormais le namespace avant la reconstruction de cluster-a. Les 20 essais déjà faits
+  (S1-15 complète, S2 jusqu'à la répétition 2) sont conservés dans `docs/preuves/J4/serie-preliminaire/` et ne sont
+  pas utilisés dans l'analyse.
 - **Contrôle du swap (ajouté en cours de série, 20:55).** « Pas de swap en cours » est contrôlé sur l'activité : aucun
   échange (`si` et `so` de `vmstat` à 0 sur 4 s) et moins de 256 Mo occupés. Le contrôle initial exigeait 0 Mo occupé et
   a refusé 6 tentatives (2 essais de S1-15, répétitions 2 et 3) à cause de 2,8 Mo restés dans le swap, sans activité,
