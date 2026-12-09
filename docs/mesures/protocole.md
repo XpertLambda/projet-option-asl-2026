@@ -118,6 +118,10 @@ S2 : `k8s/app/pgdump-cronjob.yaml`, `scripts/restore-s2.sh`. S3 : `k8s/app/archi
 Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes modifiées par la première entrée.
 
 **09/12/2026**
+- **Contrôle du swap (ajouté en cours de série, 20:55).** « Pas de swap en cours » est contrôlé sur l'activité : aucun
+  échange (`si` et `so` de `vmstat` à 0 sur 4 s) et moins de 256 Mo occupés. Le contrôle initial exigeait 0 Mo occupé et
+  a refusé 6 tentatives (2 essais de S1-15, répétitions 2 et 3) à cause de 2,8 Mo restés dans le swap, sans activité,
+  alors que 9,5 Go de mémoire étaient disponibles. Ces 6 lignes `valide=non` restent dans `results/mesures.csv`.
 - **Fichier des résultats.** Les mesures vont dans `results/mesures.csv`, pas dans `results/runs.csv` (qui reste le
   journal des démonstrations du J3). Colonnes : `essai`, `date`, `serie`, `decalage_prevu_s`, `repetition`, `chauffe`,
   `valide`, `raison`, `sauvegarde`, `decalage_mesure_s`, `t0`, `t1`, `rto_s`, `rto_ecriture_s`, `rpo_s`,
