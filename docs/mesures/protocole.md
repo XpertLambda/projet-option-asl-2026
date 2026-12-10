@@ -125,6 +125,11 @@ Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes
   `scripts/measure.sh` supprime désormais le namespace avant la reconstruction de cluster-a. Les 20 essais déjà faits
   (S1-15 complète, S2 jusqu'à la répétition 2) sont conservés dans `docs/preuves/J4/serie-preliminaire/` et ne sont
   pas utilisés dans l'analyse.
+- **Attente du calme du swap (10/12, 01:35).** Des échanges passagers (`si` jusqu'à 156 pages) ont refusé 2 tentatives
+  de l'essai S2 répétition 1 en quelques secondes : le noyau relit des pages inactives après chaque reconstruction de
+  disques de VM. Le contrôle attend maintenant le calme jusqu'à 10 minutes avant d'invalider l'essai, et l'activité de
+  swap de l'hôte pendant la fenêtre mesurée est enregistrée dans le journal de chaque essai (`*.hostvmstat`) pour audit :
+  elle n'invalide pas l'essai. Les 9 premiers essais valides de la série n'ont pas cet enregistrement.
 - **Seuil d'occupation du swap relevé à 1 Go (10/12, 00:45).** Pendant la série refaite, l'occupation est montée de 2 Mo à
   175 Mo en 5 heures (le noyau déplace des pages inactives pour agrandir son cache disque : 5 Go de mémoire
   disponibles, `si` et `so` à 0). Le critère qui compte reste l'absence d'activité de swap ; le seuil d'occupation

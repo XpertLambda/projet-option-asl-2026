@@ -46,9 +46,17 @@ log "Essai $ESSAI : série $SERIE, décalage $OFF s, répétition $REP, chauffe 
 ETAPE="conditions de l'hôte"
 # Pas de swap en cours : aucune activité de swap (si, so) sur 4 s et moins de 1024 Mo occupés. Quelques Mo restés
 # dans le swap sans activité ne gênent pas la mesure.
-read -r SWAP_SI SWAP_SO < <(vmstat 1 5 | awk 'NR>3 {si+=$7; so+=$8} END {print si+0, so+0}')
-SWAP_OCCUPE="$(free -m | awk '/^Swap/ {print $3}')"
-(( SWAP_SI == 0 && SWAP_SO == 0 && SWAP_OCCUPE < 1024 )) || invalide "swap sur l'hôte (si=$SWAP_SI so=$SWAP_SO occupé=$SWAP_OCCUPE Mo)"
+# Les échanges passagers (le noyau réagrandit son cache disque après une reconstruction) sont attendus : jusqu'à 10 minutes.
+swap_calme() {
+  read -r SWAP_SI SWAP_SO < <(vmstat 1 5 | awk 'NR>3 {si+=$7; so+=$8} END {print si+0, so+0}')
+  SWAP_OCCUPE="$(free -m | awk '/^Swap/ {print $3}')"
+  (( SWAP_SI == 0 && SWAP_SO == 0 && SWAP_OCCUPE < 1024 ))
+}
+fin_calme=$(( SECONDS + 600 ))
+until swap_calme; do
+  (( SECONDS < fin_calme )) || invalide "swap sur l'hôte pendant 10 min (si=$SWAP_SI so=$SWAP_SO occupé=$SWAP_OCCUPE Mo)"
+  info "échanges de swap (si=$SWAP_SI so=$SWAP_SO) : attente du calme"; sleep 10
+done
 "$REPO/infra/check-host.sh" >/dev/null || invalide "contrôle de l'hôte en échec (infra/check-host.sh)"
 info "swap : activité nulle, $SWAP_OCCUPE Mo occupés ; hôte prêt, charge $(cut -d' ' -f1-3 /proc/loadavg)"
 
@@ -96,6 +104,7 @@ fi
 ETAPE="sauvegarde"
 vm_ssh cluster-a 'vmstat -n 1 60' < /dev/null > "$LOGDIR/$ESSAI.vmstat" & CPU_PID=$!
 sleep 5
+vmstat 1 > "$LOGDIR/$ESSAI.hostvmstat" & HOST_PID=$!      # activité de swap de l'hôte pendant la fenêtre mesurée (audit)
 TB="$(now)"; log "T_b = $TB ($(date -u -d "@${TB%.*}" +%FT%TZ))"
 case "$SERIE" in
   S1-*)
@@ -153,6 +162,8 @@ esac
 set -e
 printf '%s\n' "$out" | sed 's/^/   /'
 res="$(printf '%s\n' "$out" | grep '^RESTORE ' | tail -1 || true)"
+kill "$HOST_PID" 2>/dev/null || true; wait "$HOST_PID" 2>/dev/null || true
+info "swap de l'hôte pendant la fenêtre mesurée : $(awk 'NR>3 {si+=$7; so+=$8} END {printf "si=%d so=%d (pages)", si, so}' "$LOGDIR/$ESSAI.hostvmstat")"
 # Charge : l'échantillonnage (60 s) peut être coupé par le sinistre (phases courtes de S3) ; il n'est lu qu'ensuite
 kill "$CPU_PID" 2>/dev/null || true; wait "$CPU_PID" 2>/dev/null || true
 read -r CPU_AVG CPU_MAX < <(awk 'NR>7 {u=100-$15; s+=u; n++; if (u>m) m=u} END {if (n) printf "%.0f %.0f\n", s/n, m; else print " "}' "$LOGDIR/$ESSAI.vmstat") || true
