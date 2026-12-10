@@ -1,0 +1,2 @@
+== [01:27:06] Essai 20261210-012706-S2-810-1 : série S2, décalage 810 s, répétition 1, chauffe non, 1000000 lignes, commit eb8bd26
+ESSAI INVALIDE : swap sur l'hôte (si=8 so=0 occupé=250 Mo)

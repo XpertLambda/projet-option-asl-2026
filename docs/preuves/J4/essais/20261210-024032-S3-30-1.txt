@@ -1,0 +1,172 @@
+== [02:40:32] Essai 20261210-024032-S3-30-1 : série S3, décalage 30 s, répétition 1, chauffe non, 1000000 lignes, commit fb2692c
+   swap : activité nulle, 357 Mo occupés ; hôte prêt, charge 1.87 1.46 1.00
+   cluster-b sans namespace app
+== [02:40:52] Destruction de la VM cluster-a
+   VM absente
+Vérification de l'hôte
+  [OK]   Virtualisation matérielle (kvm-ok)
+  [OK]   libvirt accessible sans sudo
+  [OK]   Serveur SSH actif
+  [OK]   Mise en veille désactivée
+  [OK]   Heure synchronisée (NTP)
+  [OK]   Commande git
+  [OK]   Commande make
+  [OK]   Commande kubectl
+  [OK]   Commande helm
+  [OK]   Commande velero
+  [OK]   Commande virt-install
+  [OK]   Commande cloud-localds
+  [OK]   Image cloud Ubuntu 24.04 présente
+  [OK]   RAM : 15 Go
+  [OK]   Disque libre : 389 Go
+  [OK]   CPU : 4 threads
+
+Hôte prêt.
+== [02:40:52] Pools de stockage libvirt
+    Name      State    Autostart
+   -------------------------------
+    dr-base   active   yes
+    dr-vms    active   yes
+   
+== [02:40:54] Réseau dr-net (192.168.100.0/24)
+   réseau déjà défini avec les bonnes réservations
+   Name:           dr-net
+   UUID:           bb4ae071-a98a-4763-96c5-8fca13949c9f
+   Active:         yes
+   Persistent:     yes
+   Autostart:      yes
+   Bridge:         virbr-dr
+   
+== [02:40:54] VM backup (192.168.100.30, 1 vCPU, 2048 Mo, disque 20 Go + données 100 Go)
+   backup prêt : ssh -i /home/user/.config/projet/ssh/id_ed25519 ubuntu@192.168.100.30
+== [02:40:56] VM cluster-a (192.168.100.10, 2 vCPU, 4096 Mo, disque 30 Go)
+   volume cluster-a.qcow2 créé
+
+   VM définie et démarrée
+   cluster-a prêt : ssh -i /home/user/.config/projet/ssh/id_ed25519 ubuntu@192.168.100.10
+== [02:41:51] VM cluster-b (192.168.100.20, 2 vCPU, 4096 Mo, disque 30 Go)
+   cluster-b prêt : ssh -i /home/user/.config/projet/ssh/id_ed25519 ubuntu@192.168.100.20
+== [02:41:53] Identifiants MinIO (hors Git)
+   identifiants déjà présents
+== [02:41:53] Binaires MinIO et mc (téléchargement vérifié, copie archivée dans /home/user/.cache/projet)
+   minio.RELEASE.2025-09-07T16-13-09Z déjà en cache (empreinte OK)
+   mc.RELEASE.2025-08-13T08-35-41Z déjà en cache (empreinte OK)
+== [02:41:53] Installation sur la VM backup
+Bucket created successfully `local/velero`.
+local/velero versioning is enabled
+Created policy `velero-bucket` successfully.
+Added user `velero` successfully.
+Attached Policies: [velero-bucket]
+To User: velero
+MinIO prêt ; versionnage : local/velero versioning is enabled
+== [02:41:58] Contrôle depuis l'hôte avec l'utilisateur Velero (bucket accessible, hors bucket refusé)
+   API S3 joignable sur http://192.168.100.30:9000
+   utilisateur velero : accès au bucket velero OK
+   utilisateur velero : création d un autre bucket refusée (OK)
+== [02:42:00] k3s v1.35.9+k3s1 sur cluster-a (192.168.100.10)
+   copie du cache local des images (339M)
+   k3s installé
+   kubeconfig : /home/user/.kube/cluster-a.yaml
+   8 images du cache importées (3 s d'attente)
+   NAME        STATUS   ROLES           AGE   VERSION        INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+   cluster-a   Ready    control-plane   5s    v1.35.9+k3s1   192.168.100.10   <none>        Ubuntu 24.04.5 LTS   6.8.0-147-generic   containerd://2.2.7-k3s1
+== [02:42:39] k3s v1.35.9+k3s1 sur cluster-b (192.168.100.20)
+   k3s v1.35.9+k3s1 déjà installé
+   kubeconfig : /home/user/.kube/cluster-b.yaml
+   NAME        STATUS   ROLES           AGE   VERSION        INTERNAL-IP      EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION      CONTAINER-RUNTIME
+   cluster-b   Ready    control-plane   14d   v1.35.9+k3s1   192.168.100.20   <none>        Ubuntu 24.04.5 LTS   6.8.0-151-generic   containerd://2.2.7-k3s1
+== [02:42:42] Application sur cluster-a (PostgreSQL 17.11)
+   Waiting for 1 pods to be ready...
+   partitioned roll out complete: 1 new pods have been updated...
+   deployment "writer" successfully rolled out
+   NAME                          READY   STATUS    RESTARTS   AGE
+   pod/postgres-0                1/1     Running   0          11s
+   pod/writer-6b659896f4-rdpt9   1/1     Running   0          11s
+   
+   NAME                                    STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+   persistentvolumeclaim/data-postgres-0   Bound    pvc-221d320f-af1d-450c-8bdc-24cfbb41ee50   5Gi        RWO            local-path     <unset>                 11s
+== [02:42:54] Velero v1.18.1 sur cluster-a (emplacement de sauvegarde : rw)
+   ressources Velero créées, attente du téléchargement des images (jusqu'à 900s)
+   NAME      PROVIDER   BUCKET/PREFIX   PHASE       LAST VALIDATED                  ACCESS MODE   DEFAULT
+   default   aws        velero          Available   2026-12-10 02:43:06 +0100 CET   ReadWrite     true
+   NAME                      READY   STATUS    RESTARTS   AGE
+   node-agent-wc4sb          1/1     Running   0          8s
+   velero-55445ff89c-t6k5q   1/1     Running   0          8s
+== [02:43:07] Velero v1.18.1 sur cluster-b (emplacement de sauvegarde : ro)
+   Velero déjà installé
+   NAME      PROVIDER   BUCKET/PREFIX   PHASE       LAST VALIDATED                  ACCESS MODE   DEFAULT
+   default   aws        velero          Available   2026-12-10 02:42:55 +0100 CET   ReadOnly      true
+   NAME                      READY   STATUS    RESTARTS   AGE
+   node-agent-4ls9m          1/1     Running   0          95m
+   velero-6b5dc7d4f9-vqwrk   1/1     Running   0          95m
+== [02:43:09] Planification des sauvegardes sur cluster-a (app-15min)
+   schedule.velero.io/app-15min created
+   première sauvegarde au prochain multiple de 15 min (pas d'attente)
+   NAME        STATUS    CREATED                         SCHEDULE       BACKUP TTL   LAST BACKUP   SELECTOR   PAUSED
+   app-15min   Enabled   2026-12-10 02:43:09 +0100 CET   */15 * * * *   72h0m0s      n/a           <none>     false
+== make up terminé en 137 s
+   WAL-G v3.0.10 installé sur cluster-a
+   WAL-G déjà présent sur cluster-b
+   secret pg-s3 sur cluster-a (préfixe s3://pgbackups/mesures/20261210-024032-s3-30-1)
+== [02:43:13] Archivage des WAL sur cluster-a (archive_timeout = 60 s)
+   PostgreSQL redémarré : archive_mode / archive_timeout = on 1min 
+== [02:43:16] Pré-remplissage de events sur cluster-a : 1000000 lignes (les 15 lignes présentes sont effacées)
+   lignes : 1000009
+   table et index : 85 MB
+   base : 93 MB, dont WAL : 208 MB
+   durée du pré-remplissage : 18 s
+VERIFY cluster=cluster-a count=1000011 max_id=1000011 max_ts=2026-12-10T01:43:35.391247Z max_epoch=1796867015.391247 gaps_gt5s=0 dup_ids=0 ts_not_increasing=0 t0_check=na status=ok
+== [02:43:42] T_b = 1796867022.017460848 (2026-12-10T01:43:42Z)
+INFO: 2026/12/10 01:43:42.237042 Backup will be pushed to storage: default
+INFO: 2026/12/10 01:43:42.248086 Calling pg_start_backup()
+INFO: 2026/12/10 01:43:42.288220 Started backup with name base_00000001000000000000000E at LSN 0/E000028
+INFO: 2026/12/10 01:43:42.288632 Initializing the PG alive checker (interval=1m0s)...
+INFO: 2026/12/10 01:43:42.307094 Starting a new tar bundle
+INFO: 2026/12/10 01:43:42.307324 Walking ...
+INFO: 2026/12/10 01:43:42.307911 Starting part 1 of backup base_00000001000000000000000E ...
+INFO: 2026/12/10 01:43:42.874102 Packing ...
+INFO: 2026/12/10 01:43:42.881102 Finished writing part 1 of backup base_00000001000000000000000E.
+INFO: 2026/12/10 01:43:43.166481 Starting part 2 of backup base_00000001000000000000000E ...
+INFO: 2026/12/10 01:43:43.166538 /global/pg_control
+INFO: 2026/12/10 01:43:43.166827 Finished writing part 2 of backup base_00000001000000000000000E.
+INFO: 2026/12/10 01:43:43.166837 Calling pg_stop_backup()
+INFO: 2026/12/10 01:43:44.222613 Starting part 3 of backup base_00000001000000000000000E ...
+INFO: 2026/12/10 01:43:44.222737 backup_label
+INFO: 2026/12/10 01:43:44.222752 tablespace_map
+INFO: 2026/12/10 01:43:44.222783 Finished writing part 3 of backup base_00000001000000000000000E.
+INFO: 2026/12/10 01:43:44.230070 Querying pg_database
+INFO: 2026/12/10 01:43:44.288137 Wrote backup with name base_00000001000000000000000E to storage default
+INFO: 2026/12/10 01:43:44.288143 WAL journal counting mode is disabled: option is disabled
+INFO: 2026/12/10 01:43:44.509668 List backups from storages: [default]
+   segment fermé et archivé à 1796867025.292006717 ; durée de la sauvegarde de base : 2.291 s
+   sinistre dans 29.996 s (T_b ou segment + 30 s)
+== [02:44:15] Dernière écriture connue sur cluster-a (lecture seule)
+   max(ts) = 2026-12-10T01:44:15.391192Z (1000051 lignes)
+== [02:44:15] Destruction de cluster-a (t0 = 2026-12-10T01:44:15Z)
+== [02:44:15] Destruction de la VM cluster-a
+   VM supprimée avec ses disques
+DISASTER t0=1796867055.746439411 t0_iso=2026-12-10T01:44:15Z last_ts=2026-12-10T01:44:15.391192Z rows_a=1000051 destroyed=yes
+   == [02:44:16] Reprise S3 : sauvegarde de base et WAL de mesures/20261210-024032-s3-30-1 sur cluster-b
+   No resources found in app namespace.
+      secret pg-s3 sur cluster-b (préfixe s3://pgbackups/mesures/20261210-024032-s3-30-1)
+   == [02:44:17] Reprise de PostgreSQL depuis WAL-G sur cluster-b
+      2026-12-10 01:44:27.182 UTC [28] LOG:  starting archive recovery
+      2026-12-10 01:44:27.375 UTC [1] LOG:  database system is ready to accept read-only connections
+      2026-12-10 01:44:27.452 UTC [28] LOG:  redo done at 0/F0039B0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.24 s
+      2026-12-10 01:44:27.452 UTC [28] LOG:  last completed transaction was at log time 2026-12-10 01:43:44.391358+00
+      2026-12-10 01:44:27.856 UTC [28] LOG:  archive recovery complete
+      2026-12-10 01:44:27.899 UTC [1] LOG:  database system is ready to accept connections
+      écrivain à 0 réplique pendant le contrôle
+      events_id_seq après restauration : last_value=1000050 is_called=t
+      == [02:44:28] Contrôle de cohérence sur cluster-b
+         postgres-0   1/1   Running   0     10s
+         lignes : 1000020, dernier id : 1000020, dernier ts : 2026-12-10T01:43:44.391201Z
+         ids en double : 0 ; ts non croissant avec l'id : 0 ; écarts de plus de 5 s : 0
+         max(ts) <= t0 : ok
+      VERIFY cluster=cluster-b count=1000020 max_id=1000020 max_ts=2026-12-10T01:43:44.391201Z max_epoch=1796867024.391201 gaps_gt5s=0 dup_ids=0 ts_not_increasing=0 t0_check=ok status=ok
+      contrôle réussi : t1 posé, écrivain remis à 1 réplique
+      première nouvelle écriture sur cluster-b : 16.250 s après t0
+   RESTORE backup=mesures/20261210-024032-s3-30-1 t0=1796867055.746439411 t1=1796867070.546407972 rto_s=14.800 rpo_s=31.000 rows_restored=1000020 max_ts=2026-12-10T01:43:44.391201Z status=ok rto_ecriture_s=16.250
+   swap de l'hôte pendant la fenêtre mesurée : si=8 so=0 (pages)
+== [02:44:32] Essai 20261210-024032-S3-30-1 enregistré : RTO 14.800 s, RPO 31.000 s, décalage mesuré 30.454 s, statut ok
+client_loop: send disconnect: Broken pipe

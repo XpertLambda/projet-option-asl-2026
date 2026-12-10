@@ -8,6 +8,7 @@ exclus des statistiques. Écrit docs/mesures/resultats.md et deux graphiques SVG
 Usage : python3 scripts/analyse.py [fichier.csv] [dossier_de_sortie]
 """
 import csv
+import math
 import statistics
 import sys
 from collections import defaultdict
@@ -107,22 +108,23 @@ def main():
     md += ["", "![RTO par série et par décalage](rto.svg)", "", "![RPO par série et par décalage](rpo.svg)", ""]
     (sortie / "resultats.md").write_text("\n".join(md), encoding="utf-8")
     graphique(sortie / "rto.svg", resume, "points_rto", "RTO (s)", "RTO par série et par décalage")
-    graphique(sortie / "rpo.svg", resume, "points_rpo", "RPO (s)", "RPO par série et par décalage")
+    graphique(sortie / "rpo.svg", resume, "points_rpo", "RPO (s, échelle logarithmique)", "RPO par série et par décalage", log=True)
     print(f"{len(lignes)} lignes lues, {sum(x['essais'] for x in resume)} essais retenus, écrit dans {sortie}")
 
 
-def graphique(chemin, resume, champ, titre_y, titre):
+def graphique(chemin, resume, champ, titre_y, titre, log=False):
     """Nuage de points par groupe (un point par essai), trait pour la médiane."""
     l, h, g, b, d = 900, 440, 70, 90, 20
     maxi = max([p for x in resume for p in x[champ]] + [1.0]) * 1.1
     pas = (l - g - d) / max(len(resume), 1)
-    y = lambda v: h - b - (h - b - 40) * v / maxi
+    echelle = (lambda v: math.log10(v + 1)) if log else (lambda v: v)
+    y = lambda v: h - b - (h - b - 40) * echelle(v) / echelle(maxi)
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {l} {h}" font-family="sans-serif" font-size="12">',
            f'<rect width="{l}" height="{h}" fill="#ffffff"/>',
            f'<text x="{l / 2}" y="24" text-anchor="middle" font-size="15" fill="#222">{titre}</text>',
            f'<text x="16" y="{(h - b) / 2}" transform="rotate(-90 16 {(h - b) / 2})" text-anchor="middle" fill="#444">{titre_y}</text>']
-    for i in range(6):
-        v = maxi * i / 5
+    graduations = [v for v in (0, 1, 10, 100, 1000, 10000) if v <= maxi] if log else [maxi * i / 5 for i in range(6)]
+    for v in graduations:
         out.append(f'<line x1="{g}" x2="{l - d}" y1="{y(v)}" y2="{y(v)}" stroke="#e3e3e3"/>')
         out.append(f'<text x="{g - 8}" y="{y(v) + 4}" text-anchor="end" fill="#555">{v:.0f}</text>')
     for k, x in enumerate(resume):
