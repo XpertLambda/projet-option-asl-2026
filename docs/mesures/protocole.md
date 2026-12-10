@@ -160,3 +160,8 @@ Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes
   donc minime : le RTO de S3 mesuré est un minimum, il croît avec l'âge de la sauvegarde de base.
 - **Enseignant.** Le protocole n'a pas été vu par l'enseignant avant les mesures : le groupe a décidé le 09/12 de
   mesurer sans attendre. Si l'enseignant demande des changements, les essais concernés seront refaits.
+
+**10/12/2026**
+- **Série terminée.** Série finale du 09/12 23:13 au 10/12 04:56 (343 min, 35 lignes dont 30 valides et 5 invalides pour échanges
+  de swap), plus le rattrapage d'un essai S2 jusqu'à 05:02. 0 essai incohérent. Résultats : `resultats.md` et `lecture.md`.
+  Durée réelle proche de l'estimation de la section 10 (5 h 50), allongée par les incidents.

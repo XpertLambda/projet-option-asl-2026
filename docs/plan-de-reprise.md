@@ -21,9 +21,9 @@ montrer des sauvegardes récentes. Si la VM `backup` est perdue, les sauvegardes
 ## 3. Choisir la stratégie
 | Stratégie | Perte de données maximale (RPO) | Temps de reprise (RTO) | À choisir quand |
 |-----------|----------------------------------|------------------------|-----------------|
-| S1 Velero planifié | période de sauvegarde (15 min, 1 h) | voir section 6 | on veut aussi les ressources Kubernetes, sans configuration de PostgreSQL |
-| S2 `pg_dump` | période du CronJob (15 min) | voir section 6 | la sauvegarde logique suffit, base de taille modeste |
-| S3 WAL-G | `archive_timeout` (60 s) | voir section 6 | la perte tolérée est de l'ordre de la minute |
+| S1 Velero planifié | période de sauvegarde (15 min, 1 h) : mesuré 81 s pour un sinistre 90 s après la sauvegarde, 1 792 s pour 1 800 s | 18 à 19 s | on veut aussi les ressources Kubernetes, sans configuration de PostgreSQL |
+| S2 `pg_dump` | période du CronJob (15 min) : mesuré 89 s pour 90 s, 810 s pour 810 s | 16 s | la sauvegarde logique suffit, base de taille modeste |
+| S3 WAL-G | `archive_timeout` (60 s) : mesuré 11, 31 et 51 s pour 10, 30 et 50 s | 15 s (minimum, voir section 6) | la perte tolérée est de l'ordre de la minute |
 Sans choix explicite : **S1**, qui est la stratégie en place sur la plateforme (`make up` crée la planification).
 
 ## 4. Procédure
@@ -59,7 +59,18 @@ pas remettre l'écrivain en route, essayer la sauvegarde précédente. Un trou d
 Le service est rétabli quand le contrôle réussit et que l'écrivain a écrit une nouvelle ligne.
 
 ## 6. Temps attendus (mesures du J4)
-Voir `docs/mesures/resultats.md` (médiane, minimum et maximum par stratégie et par décalage).
+Médianes de 3 essais par condition, base de 1 000 000 de lignes (`docs/mesures/resultats.md`, `docs/mesures/lecture.md`) :
+
+| Stratégie | RTO (s) | Première écriture sur cluster-b (s) | RPO mesuré |
+|-----------|---------|--------------------------------------|------------|
+| S1 Velero, 15 min | 18,6 à 19,3 | environ 20 | décalage moins 9,5 s |
+| S1 Velero, 1 h | 18,2 | environ 20 | décalage moins 8,5 s |
+| S2 `pg_dump` | 15,8 à 16,3 | environ 17,5 | décalage moins 0,5 à 1,4 s |
+| S3 WAL-G | 14,6 à 14,8 | environ 16 | phase plus 0,5 s |
+
+Perte moyenne attendue pour un sinistre à un instant quelconque : la moitié de la période (7,5 min pour S1 à 15 min,
+30 min pour S1 horaire, 30 s pour S3). **Le RTO de S3 est un minimum** : il croît avec l'âge de la sauvegarde de base
+(WAL à rejouer). S2 et S3 ne restaurent que la base ; les ressources Kubernetes sont redéployées par `k8s/app/deploy.sh`.
 
 ## 7. Après la reprise et limites
 - Reconstruire cluster-a : `./infra/destroy-vm.sh cluster-a && make up`. Pour la prochaine sauvegarde, relancer l'outil
