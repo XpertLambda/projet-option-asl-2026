@@ -2,21 +2,13 @@
 
 Projet d'option ASL-IA 2026-2027, Sujet 8 : Sauvegarde et reprise après sinistre
 Groupe : Ahmad SAAD, Amer EL JIBBAWE, Ali TERRO
-Version : J1 (cadrage), 06/11/2026, précisée depuis en section 6 (18/11 et 25/11 : contrôle de cohérence, définitions
-de t0 et t1, sauvegarde restaurée, première écriture)
+Version raccourcie du 13/12/2026 (décision du groupe) ; version du J1 (06/11/2026) au tag `J1`.
 
 ## 1. Objectif
-
-Une application à état (base PostgreSQL alimentée en continu) tourne sur un cluster
-Kubernetes de production (cluster A). Le cluster A est sauvegardé régulièrement vers
-un stockage objet situé hors du cluster. Lors d'un sinistre, le cluster A est
-détruit entièrement ; l'application et ses données sont restaurées sur un second
-cluster (cluster B). On mesure :
-
-- **RTO** (Recovery Time Objective) : temps entre le sinistre et le retour du service
-  sur le cluster B ;
-- **RPO** (Recovery Point Objective) : quantité de données perdues, exprimée en temps
-  (écart entre la dernière écriture avant le sinistre et la dernière écriture restaurée).
+Une base PostgreSQL alimentée en continu tourne sur un cluster Kubernetes de production (cluster A), sauvegardé vers
+un stockage objet hors du cluster. Au sinistre, A est détruit entièrement ; l'application et ses données sont
+restaurées sur un second cluster (B). On mesure le **RTO** (temps entre le sinistre et le retour du service sur B) et
+le **RPO** (données perdues, en temps : dernière écriture avant le sinistre moins dernière écriture restaurée).
 
 ## 2. Vue d'ensemble
 
@@ -35,7 +27,7 @@ flowchart TB
         PGR[(PostgreSQL restauré)]
       end
       subgraph S["VM backup (192.168.100.30)"]
-        M[(MinIO<br/>bucket velero)]
+        M[(MinIO<br/>buckets velero et pgbackups)]
       end
     end
   end
@@ -44,148 +36,65 @@ flowchart TB
   VB --> PGR
 ```
 
-Principe clé : **la cible de sauvegarde ne partage rien avec le cluster protégé**.
-Détruire la VM `cluster-a` (disque compris) ne touche ni aux sauvegardes ni au
-cluster de reprise.
+Principe clé : **la cible de sauvegarde ne partage rien avec le cluster protégé** ; détruire `cluster-a` ne touche
+ni aux sauvegardes ni à B.
 
 ## 3. Composants
-
-| Composant | Rôle | Choix | ADR |
-|-----------|------|-------|-----|
-| Système hôte | Exécuter les VM | Ubuntu 24.04 LTS (variante Desktop installée) | [0003](adr/0003-os-virtualisation.md) |
-| Virtualisation | Créer et détruire les VM par script | KVM/libvirt + cloud-init | [0003](adr/0003-os-virtualisation.md) |
-| Kubernetes | Orchestrer l'application | k3s, un nœud par cluster | [0003](adr/0003-os-virtualisation.md) |
-| Application | Générer des données à protéger | PostgreSQL + écrivain horodaté | - |
-| Outil de sauvegarde | Sauvegarder ressources K8s et volumes | Velero | [0001](adr/0001-outil-sauvegarde.md) |
-| Copie des volumes | Copier les données des PVC | Velero File System Backup (Kopia) | [0004](adr/0004-copie-volumes.md) |
-| Stockage des sauvegardes | Conserver les sauvegardes hors cluster | MinIO sur VM dédiée | [0002](adr/0002-stockage-sauvegardes.md) |
-
-### 3.1 Application à état
-- PostgreSQL déployé en StatefulSet, volume persistant via `local-path-provisioner`
-  (stockage par défaut de k3s).
-- Un pod `writer` insère une ligne par seconde dans une table `events(id, ts)`.
-  Cette table sert de témoin : après restauration, `max(ts)` donne directement le
-  point de reprise, donc le RPO.
-
-### 3.2 Velero
-- Installé sur les deux clusters avec le plugin AWS (compatible S3) pointant vers MinIO.
-- Cluster A : `BackupStorageLocation` en lecture/écriture, `Schedule` périodique.
-- Cluster B : même `BackupStorageLocation` en **lecture seule**, pour ne jamais
-  écraser les sauvegardes de A pendant une reprise.
-- Volumes copiés par le `node-agent` (Kopia), avec un hook PostgreSQL pour obtenir
-  une copie cohérente (voir ADR 0004).
-- Le dépôt Kopia est chiffré par un mot de passe : il est généré une fois, stocké hors
-  Git, et injecté à l'identique dans les deux clusters (sinon B ne peut pas ouvrir le
-  dépôt créé par A).
-
-### 3.3 k3s
-Installé avec `--disable traefik --disable servicelb` (ni ingress ni LoadBalancer
-nécessaires : économie de RAM et de CPU sur des nœuds de 4 Go). Le stockage par défaut
-(`local-path`) et `metrics-server` (pour `kubectl top`) sont conservés. Toutes les
-versions sont figées dans `versions.yaml`.
+| Composant | Choix | ADR |
+|-----------|-------|-----|
+| Hôte, virtualisation | Ubuntu 24.04 LTS, KVM/libvirt, VM créées par cloud-init | [0003](adr/0003-os-virtualisation.md) |
+| Kubernetes | k3s, un nœud par cluster, sans traefik ni servicelb, stockage `local-path` | [0003](adr/0003-os-virtualisation.md) |
+| Application | PostgreSQL en StatefulSet ; `writer` insère une ligne par seconde dans `events(id, ts)`, table témoin du RPO | - |
+| Sauvegarde | Velero et plugin AWS vers MinIO ; A en lecture/écriture avec `Schedule`, B en **lecture seule** | [0001](adr/0001-outil-sauvegarde.md) |
+| Copie des volumes | File System Backup (Kopia, dépôt chiffré, mot de passe identique sur A et B), hook `CHECKPOINT` | [0004](adr/0004-copie-volumes.md) |
+| Stockage | MinIO sur la VM `backup`, bucket versionné, un utilisateur par bucket | [0002](adr/0002-stockage-sauvegardes.md) |
+| Cache des images | Images de cluster-a gardées sur l'hôte, importées avant le démarrage de k3s | [0005](adr/0005-cache-images.md) |
+| Archivage des WAL (S2, S3) | WAL-G vers le bucket `pgbackups` ; versions figées dans `versions.yaml` | [0006](adr/0006-archivage-wal.md) |
 
 ## 4. Réseau et adressage
-
-| Élément | Adresse | Accès |
-|---------|---------|-------|
-| Réseau libvirt `dr-net` | 192.168.100.0/24, NAT, passerelle .1 | Sortie Internet par l'hôte |
-| `cluster-a` | 192.168.100.10 | SSH depuis l'hôte, API k3s :6443 |
-| `cluster-b` | 192.168.100.20 | SSH depuis l'hôte, API k3s :6443 |
-| `backup` | 192.168.100.30 | API S3 :9000, console :9001 |
-
-Les adresses sont fixées par réservation DHCP (adresse MAC définie dans le script de
-création), pour que la reconstruction redonne toujours les mêmes adresses.
-Le réseau interne de chaque k3s utilise les valeurs par défaut (pods 10.42.0.0/16,
-services 10.43.0.0/16) ; les deux clusters étant séparés, il n'y a pas de conflit.
+Réseau libvirt `dr-net` 192.168.100.0/24 en NAT (passerelle .1) ; adresses fixées par réservation DHCP :
+`cluster-a` .10 et `cluster-b` .20 (SSH, API k3s :6443), `backup` .30 (S3 :9000, console :9001).
 
 ## 5. Dimensionnement
-
 | VM | vCPU | RAM | Disque |
 |----|------|-----|--------|
-| cluster-a | 2 | 4 Go | 30 Go |
-| cluster-b | 2 | 4 Go | 30 Go |
+| cluster-a, cluster-b | 2 chacune | 4 Go chacune | 30 Go chacune |
 | backup | 1 | 2 Go | 20 Go système + 100 Go données |
-| **Total** | **5** | **10 Go** | **180 Go** |
 
-Hôte : **4 threads CPU, 15 Go de RAM, 428 Go de disque**.
-
-- **RAM** : les VM utilisent 10 Go ; il reste environ 5 Go pour l'hôte (Ubuntu Desktop en
-  consomme environ 2 Go). La marge est faible mais suffisante ; elle est surveillée
-  (`free -h`, pas de swap pendant les mesures).
-- **Disque** : largement suffisant. Le disque de données de `backup` est porté à 100 Go
-  pour conserver davantage de sauvegardes pendant les mesures du J4.
-
-Les 5 vCPU des VM dépassent les 4 threads de l'hôte (surallocation). C'est acceptable
-ici car les VM ne sont presque jamais chargées en même temps : en fonctionnement normal
-seul `cluster-a` travaille (`cluster-b` attend), et pendant la reprise `cluster-a` est
-détruit, ce qui libère ses vCPU pour `cluster-b`. Pour des mesures comparables, aucune
-autre charge ne doit tourner sur l'hôte pendant les tests (consigné dans le protocole J4).
-Repli si le CPU sature : `cluster-a` et `cluster-b` à 1 vCPU chacun (minimum de k3s).
-Repli si la RAM sature (swap) : `cluster-b` à 3 Go et `backup` à 1,5 Go.
+Hôte : 4 threads, 15 Go de RAM, 428 Go de disque ; environ 5 Go de RAM restent à l'hôte (pas de swap pendant les
+mesures). Les 5 vCPU dépassent les 4 threads : A et B ne travaillent presque jamais en même temps. Replis : A et B à
+1 vCPU, B à 3 Go et `backup` à 1,5 Go.
 
 ## 6. Scénario de sinistre et de reprise
-
-1. **Fonctionnement normal** : `writer` écrit dans PostgreSQL ; Velero sauvegarde le
-   namespace de l'application vers MinIO selon le `Schedule`.
-2. **Sinistre** (`make disaster`) : la VM `cluster-a` est détruite et son disque
-   supprimé (`virsh destroy` + `virsh undefine --remove-all-storage`). L'heure est
-   enregistrée (t0).
-3. **Reprise** (`make restore`) : sur `cluster-b`, Velero liste les sauvegardes
-   présentes dans MinIO et restaure la dernière sauvegarde planifiée terminée de
-   l'instance détruite (le bucket garde aussi celles des instances précédentes).
-4. **Validation** : contrôle de cohérence sur les lignes restaurées, avant la première nouvelle
-   écriture. L'écrivain reste à 0 réplique jusqu'à la fin du contrôle, puis est remis à 1. Le
-   contrôle vérifie :
-   - les pods sont `Ready` et PostgreSQL répond ;
-   - `count(*)` > 0 ;
-   - aucun `id` en double ;
-   - `ts` croissant avec l'`id` ;
-   - aucun écart de plus de 5 s entre deux lignes restaurées consécutives ;
-   - `max(ts)` inférieur ou égal à t0.
-
-   Un trou d'ids sans ligne n'est pas une anomalie (voir `docs/preuves/J2/ecart-id-lignes.md`) : la
-   continuité se juge sur `ts`.
+1. **Fonctionnement normal** : `writer` écrit ; Velero sauvegarde le namespace `app` vers MinIO selon le `Schedule`.
+2. **Sinistre** (`make disaster`) : `max(ts)` est relevé sur A en lecture seule, puis t0, puis la VM `cluster-a` est
+   détruite avec son disque (`virsh destroy`, `virsh undefine --remove-all-storage`).
+3. **Reprise** (`make restore`) : sur B, Velero restaure la dernière sauvegarde planifiée terminée de l'instance détruite.
+4. **Validation**, avant la première nouvelle écriture (écrivain à 0 réplique jusqu'à la fin du contrôle) : pods
+   `Ready` et PostgreSQL répond ; `count(*)` > 0 ; aucun `id` en double ; `ts` croissant avec l'`id` ; aucun écart de
+   plus de 5 s entre deux lignes consécutives ; `max(ts)` <= t0. Un trou d'ids sans ligne n'est pas une anomalie
+   (`docs/preuves/J2/ecart-id-lignes.md`) : la continuité se juge sur `ts`.
 5. **Calcul** :
-   - **t0** : instant relevé juste avant la commande qui détruit `cluster-a` (`virsh destroy`).
-     Juste avant, `max(ts)` est relevé sur `cluster-a` en lecture seule : c'est la dernière écriture
-     connue avant le sinistre ;
-   - **t1** : instant où l'application répond sur `cluster-b` **et** où le contrôle de cohérence de
-     l'étape 4 a réussi. t1 n'est jamais posé avant la fin du contrôle ;
-   - l'instant de la **première nouvelle écriture** sur `cluster-b` (écrivain remis à 1) est aussi relevé et
-     rapporté à t0, en plus du RTO et sans changer la définition de t1 ;
-   - RTO = t1 - t0 ; RPO = (`max(ts)` lu sur `cluster-a` avant t0) - `max(ts)` restauré ;
-   - si le contrôle échoue : t1 n'est pas posé, l'essai est enregistré « incohérent » dans
-     `results/runs.csv`, reste compté comme échec et n'entre pas dans la médiane du RTO.
+   - **t0** : instant relevé juste avant `virsh destroy` ; la dernière écriture connue est le `max(ts)` lu juste avant ;
+   - **t1** : instant où l'application répond sur B **et** où le contrôle a réussi, jamais avant ;
+   - RTO = t1 - t0 ; RPO = `max(ts)` lu sur A avant t0 - `max(ts)` restauré ; la première nouvelle écriture sur B
+     est aussi relevée, sans changer t1 ;
+   - contrôle en échec : t1 non posé, essai « incohérent », compté comme échec, exclu de la médiane du RTO.
 
-## 7. Mesures prévues (J4)
-
-Stratégies comparées, chacune avec au moins 3 répétitions (médiane et dispersion) :
-
-| Stratégie | Principe | RPO attendu |
-|-----------|----------|-------------|
-| S1 | Velero planifié (toutes les heures, puis toutes les 15 min) | Jusqu'à la période |
-| S2 | `pg_dump` en CronJob vers MinIO, en plus de Velero pour les manifestes | Jusqu'à la période |
-| S3 | Archivage continu des WAL PostgreSQL vers MinIO (WAL-G ou pgBackRest) | Quelques secondes |
-
-Indicateurs mesurés : RTO, RPO, durée et taille de chaque sauvegarde, charge CPU
-pendant la sauvegarde.
+## 7. Stratégies mesurées (J4)
+S1 : Velero planifié (15 min, 1 h), RPO jusqu'à la période. S2 : `pg_dump` en CronJob vers MinIO, RPO jusqu'à la
+période. S3 : archivage continu des WAL (WAL-G) vers MinIO, RPO de l'ordre de `archive_timeout` (60 s).
+Protocole (3 répétitions, médiane, minimum, maximum) : `docs/mesures/protocole.md` ; résultats :
+`docs/mesures/resultats.md` ; plan de reprise : `docs/plan-de-reprise.md`.
 
 ## 8. Sécurité minimale
-- Aucun secret dans Git : identifiants MinIO et kubeconfig générés au déploiement,
-  fichiers listés dans `.gitignore`.
-- Un utilisateur MinIO dédié à Velero, limité au bucket `velero`.
-- Cluster B en lecture seule sur les sauvegardes.
+Aucun secret dans Git (identifiants et kubeconfig générés dans `~/.config/projet/` et `~/.kube/`) ; un utilisateur
+MinIO par bucket, limité à ce bucket ; cluster B en lecture seule sur les sauvegardes de Velero.
 
 ## 9. Reproductibilité
-Toute la plateforme est créée par script depuis ce dépôt (`make up`), et détruite
-par `make destroy`. Les versions (image Ubuntu, k3s, Velero, MinIO, PostgreSQL)
-seront figées dans `versions.yaml` au jalon J2. Le jalon J5 vérifie qu'un membre qui
-n'a jamais monté la plateforme la reconstruit en suivant uniquement le README.
+Plateforme créée par `make up`, détruite par `make destroy` (`make destroy-all` pour `backup`). Le J5 vérifie qu'un
+membre qui ne l'a jamais montée la reconstruit avec le README seul.
 
 ## 10. Limites connues
-- Un seul hôte physique : un sinistre matériel réel de l'hôte n'est pas couvert ; il
-  est simulé au niveau des VM. Une extension possible est de placer `backup` sur une
-  seconde machine.
-- Clusters à un seul nœud : la haute disponibilité n'est pas l'objet du sujet.
-- MinIO Community Edition n'est plus maintenu en amont (voir ADR 0002 et risque R3).
-
+Un seul hôte physique (sa perte ou celle de `backup` emporte les sauvegardes ; le sinistre est simulé sur les VM) ;
+clusters à un nœud ; MinIO Community Edition n'est plus maintenu en amont (ADR 0002, risque R3).

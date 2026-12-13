@@ -1,9 +1,10 @@
-# Rapport : jalons J1 à J3
+# Rapport du projet
 
 Projet d'option ASL-IA 2026-2027, Sujet 8 : Sauvegarde et reprise après sinistre.
 Groupe : Ahmad SAAD, Amer EL JIBBAWE, Ali TERRO.
 
-**Version de travail du 25/11/2026, complétée le 10/12/2026 (section 5), à relire et compléter par le groupe.** Les mesures du J4 figurent en section 5.
+**Version de travail : sections 1 à 4 du 25/11/2026, section 5 du 10/12/2026, à relire par les trois membres.**
+Sections prévues : 6 (extensions du J4), 7 (reproductibilité, J5), 8 (conclusion).
 
 | Section | Contenu |
 |---------|---------|
