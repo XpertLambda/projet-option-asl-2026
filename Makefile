@@ -5,7 +5,7 @@ I := ./infra
 K := ./k8s
 
 .DEFAULT_GOAL := help
-.PHONY: help check network vms k3s minio app velero images prefill mesures analyse up status backup smoke schedule disaster restore demo destroy destroy-all
+.PHONY: help check network vms k3s minio app velero images prefill mesures analyse up status backup smoke schedule disaster restore demo verrou destroy destroy-all
 
 help:
 	@echo "Construction  : make up  (= check network vms minio k3s app velero + planification)"
@@ -21,6 +21,8 @@ help:
 	@echo "Sinistre (J3) : make disaster CONFIRM_DISASTER=yes   (détruit cluster-a seulement)"
 	@echo "                make restore                           (restaure sur cluster-b, contrôle, RTO/RPO)"
 	@echo "                make demo CONFIRM_DISASTER=yes         (le scénario complet)"
+	@echo "Extensions J4 : make verrou puis ./scripts/test-verrou.sh  (bucket verrouillé, ADR 0007)"
+	@echo "                ./scripts/measure-all.sh S1-NS S2-C S3-C   (namespace seul, sauvegardes chiffrées)"
 
 check:
 	@$(I)/check-host.sh
@@ -95,6 +97,12 @@ restore:
 
 demo:
 	@./scripts/demo.sh
+
+# Extension du J4 (ADR 0007) : bucket verrouillé et emplacement Velero "verrou" ; essai : ./scripts/test-verrou.sh
+verrou:
+	@$(I)/install-minio-verrou.sh
+	@$(K)/velero/bsl-verrou.sh cluster-a rw
+	@$(K)/velero/bsl-verrou.sh cluster-b ro
 
 destroy:
 	@$(I)/destroy-vm.sh cluster-a

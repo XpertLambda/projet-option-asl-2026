@@ -1,0 +1,54 @@
+# Essai du verrouillage des objets (ADR 0007), 13/12/2026
+# Premier passage : cluster-a sortant d'un essai S1-NS (écart de plus de 5 s dans events), restauration jugée
+# incohérente ; le test vérifie désormais cluster-a avant de commencer. Second passage, sur cluster-a reconstruit :
+
+== [16:39:51] 1. Sauvegarde verrou-20261213-163950 vers l'emplacement verrou
+   phase : Completed
+== [16:39:57] 2. Sauvegarde visible depuis cluster-b
+   visible depuis cluster-b
+== [16:40:41] 3. Suppressions refusées pendant la rétention
+   objet backups/verrou-20261213-163950/velero-backup.json, version 44f962f6-8775-416e-af49-5e7f2025732d
+   Name    : t/velero-verrou/backups/verrou-20261213-163950/velero-backup.json
+   Version : 44f962f6-8775-416e-af49-5e7f2025732d
+   Mode    : COMPLIANCE, expiring in 2 days, 23 hours
+   mc: <ERROR> Failed to remove `t/velero-verrou/backups/verrou-20261213-163950/velero-backup.json`. Object, 'backups/verrou-20261213-163950/velero-backup.json (Version ID=44f962f6-8775-416e-af49-5e7f2025732d)' is WORM protected and cannot be overwritten
+   utilisateur Velero : REFUSE
+   objet backups/verrou-20261213-163950/velero-backup.json, version 44f962f6-8775-416e-af49-5e7f2025732d
+   Name    : t/velero-verrou/backups/verrou-20261213-163950/velero-backup.json
+   Version : 44f962f6-8775-416e-af49-5e7f2025732d
+   Mode    : COMPLIANCE, expiring in 2 days, 23 hours
+   mc: <ERROR> Failed to remove `t/velero-verrou/backups/verrou-20261213-163950/velero-backup.json`. Object, 'backups/verrou-20261213-163950/velero-backup.json (Version ID=44f962f6-8775-416e-af49-5e7f2025732d)' is WORM protected and cannot be overwritten
+   administrateur : REFUSE
+== [16:40:42] 4. Restauration sur cluster-b depuis verrou-20261213-163950 (sinistre à blanc)
+   DISASTER t0=1797176442.984070375 t0_iso=2026-12-13T15:40:42Z last_ts=2026-12-13T15:40:41.862796Z rows_a=91 destroyed=no
+   VERIFY cluster=cluster-b count=43 max_id=43 max_ts=2026-12-13T15:39:53.862808Z max_epoch=1797176393.862808 gaps_gt5s=0 dup_ids=0 ts_not_increasing=0 t0_check=ok status=ok
+   RESTORE backup=verrou-20261213-163950 t0=1797176442.984070375 t1=1797176473.728863880 rto_s=30.745 rpo_s=48.000 rows_restored=43 status=ok rto_ecriture_s=32.159
+== [16:41:15] 5. Suppression de la sauvegarde par Velero : les versions verrouillées restent
+   versions encore stockées sous backups/verrou-20261213-163950/ après la suppression par Velero : 10
+VERROU sauvegarde=verrou-20261213-163950 sauvegarde_ok=ok visible_b=ok rm_velero_refuse=ok rm_admin_refuse=ok versions_apres_suppression=ok reprise_b=ok
+
+# Premier passage, pour mémoire :
+== [16:32:37] 1. Sauvegarde verrou-20261213-163237 vers l'emplacement verrou
+   phase : Completed
+== [16:32:44] 2. Sauvegarde visible depuis cluster-b
+   visible depuis cluster-b
+== [16:33:40] 3. Suppressions refusées pendant la rétention
+   objet backups/verrou-20261213-163237/velero-backup.json, version 42e3ae60-1094-4bbb-97f7-6a2ac324097b
+   Name    : t/velero-verrou/backups/verrou-20261213-163237/velero-backup.json
+   Version : 42e3ae60-1094-4bbb-97f7-6a2ac324097b
+   Mode    : COMPLIANCE, expiring in 2 days, 23 hours
+   mc: <ERROR> Failed to remove `t/velero-verrou/backups/verrou-20261213-163237/velero-backup.json`. Object, 'backups/verrou-20261213-163237/velero-backup.json (Version ID=42e3ae60-1094-4bbb-97f7-6a2ac324097b)' is WORM protected and cannot be overwritten
+   utilisateur Velero : REFUSE
+   objet backups/verrou-20261213-163237/velero-backup.json, version 42e3ae60-1094-4bbb-97f7-6a2ac324097b
+   Name    : t/velero-verrou/backups/verrou-20261213-163237/velero-backup.json
+   Version : 42e3ae60-1094-4bbb-97f7-6a2ac324097b
+   Mode    : COMPLIANCE, expiring in 2 days, 23 hours
+   mc: <ERROR> Failed to remove `t/velero-verrou/backups/verrou-20261213-163237/velero-backup.json`. Object, 'backups/verrou-20261213-163237/velero-backup.json (Version ID=42e3ae60-1094-4bbb-97f7-6a2ac324097b)' is WORM protected and cannot be overwritten
+   administrateur : REFUSE
+== [16:33:41] 4. Restauration sur cluster-b depuis verrou-20261213-163237 (sinistre à blanc)
+   DISASTER t0=1797176022.347813148 t0_iso=2026-12-13T15:33:42Z last_ts=2026-12-13T15:33:41.564603Z rows_a=20094 destroyed=no
+   VERIFY cluster=cluster-b count=20033 max_id=20062 max_ts=2026-12-13T15:32:40.564523Z max_epoch=1797175960.564523 gaps_gt5s=1 dup_ids=0 ts_not_increasing=0 t0_check=ok status=incoherent
+   RESTORE backup=verrou-20261213-163237 t0=1797176022.347813148 t1=non_pose rto_s= rpo_s=61.000 rows_restored=20033 status=incoherent rto_ecriture_s=
+== [16:33:57] 5. Suppression de la sauvegarde par Velero : les versions verrouillées restent
+   versions encore stockées sous backups/verrou-20261213-163237/ après la suppression par Velero : 10
+VERROU sauvegarde=verrou-20261213-163237 sauvegarde_ok=ok visible_b=ok rm_velero_refuse=ok rm_admin_refuse=ok versions_apres_suppression=ok reprise_b=ko
