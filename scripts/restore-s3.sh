@@ -35,4 +35,9 @@ hors_recuperation() {
 }
 wait_for "PostgreSQL toujours en récupération sur cluster-b" hors_recuperation
 "${K[@]}" -n app logs postgres-0 -c postgres 2>/dev/null | grep -E 'archive recovery|redo done|last completed transaction|promoted|ready to accept' | sed 's/^/   /' | tail -6
-finir_reprise "$PREFIX"
+rc=0; finir_reprise "$PREFIX" || rc=$?
+# Chronologie du démarrage (diagnostic, relevé après t1 : hors du RTO). Deux premiers essais S3 après une
+# reconstruction ont attendu 30 et 51 s avant le début de la récupération, contre 9 à 10 s d'habitude.
+info "chronologie de postgres-0 : $("${K[@]}" -n app get pod postgres-0 -o jsonpath='création {.metadata.creationTimestamp}, planifié {.status.conditions[?(@.type=="PodScheduled")].lastTransitionTime}, reprise-wal {.status.initContainerStatuses[0].state.terminated.startedAt} à {.status.initContainerStatuses[0].state.terminated.finishedAt}, postgres démarré {.status.containerStatuses[?(@.name=="postgres")].state.running.startedAt}' 2>/dev/null)"
+"${K[@]}" -n app get events --sort-by=.lastTimestamp -o custom-columns=HEURE:.lastTimestamp,OBJET:.involvedObject.name,RAISON:.reason --no-headers 2>/dev/null | sed 's/^/      /' | tail -15
+exit "$rc"
