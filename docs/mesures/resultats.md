@@ -1,6 +1,6 @@
 # Résultats des mesures du J4
 
-Produit par `scripts/analyse.py` à partir de `results/mesures.csv` : 35 lignes, dont 3 chauffes écartées. Protocole : `protocole.md`. Les essais incohérents sont comptés comme des échecs et exclus des médianes ; les essais invalides ont été refaits.
+Produit par `scripts/analyse.py` à partir de `results/mesures.csv` : 52 lignes, dont 11 chauffes écartées. Protocole : `protocole.md`. Les essais incohérents sont comptés comme des échecs et exclus des médianes ; les essais invalides ont été refaits.
 
 Valeurs : médiane, puis minimum et maximum entre parenthèses. Durées en secondes, tailles en Mo.
 
@@ -17,6 +17,9 @@ Valeurs : médiane, puis minimum et maximum entre parenthèses. Durées en secon
 | S3, WAL-G | 10 | 3 | 0 | 0 | 14,6 (14,4 à 14,8) | 16,0 (15,9 à 16,3) | 11,0 | 0,6 (0,6 à 0,6) |
 | S3, WAL-G | 30 | 3 | 0 | 0 | 14,8 (14,5 à 14,8) | 16,2 (15,9 à 16,2) | 31,0 | 0,5 (0,5 à 0,6) |
 | S3, WAL-G | 50 | 3 | 0 | 0 | 14,8 (14,1 à 15,2) | 16,2 (15,5 à 16,5) | 51,0 | 0,6 (0,5 à 0,6) |
+| S1, namespace seul sur A | 90 | 3 | 0 | 0 | 35,2 (35,0 à 55,0) | 36,7 (36,4 à 59,4) | 81,0 (67,0 à 82,0) | -9,5 (-23,5 à -8,4) |
+| S2 chiffré | 90 | 3 | 0 | 0 | 16,3 (14,7 à 17,7) | 17,8 (16,3 à 19,2) | 89,0 (89,0 à 90,0) | -1,4 (-1,4 à -0,4) |
+| S3 chiffré | 30 | 3 | 0 | 0 | 14,9 (14,2 à 15,2) | 16,4 (15,7 à 16,6) | 30,0 (30,0 à 31,0) | -0,5 (-0,5 à 0,5) |
 
 ## Sauvegarde et charge
 
@@ -31,6 +34,9 @@ Valeurs : médiane, puis minimum et maximum entre parenthèses. Durées en secon
 | S3, WAL-G | 10 | 2,3 (2,3 à 2,4) | 38 (38 à 38) | 61 (59 à 66) | 1000020 (1000019 à 1000020) |
 | S3, WAL-G | 30 | 2,3 (2,3 à 2,3) | 38 (38 à 38) | 59 (55 à 62) | 1000020 |
 | S3, WAL-G | 50 | 2,5 (2,5 à 2,5) | 38 (38 à 38) | 64 (64 à 66) | 1000020 |
+| S1, namespace seul sur A | 90 | 16,5 (16,1 à 34,2) | 339 (339 à 339) | 55 (53 à 66) | 1000161 (1000161 à 1000175) |
+| S2 chiffré | 90 | 3,2 (3,2 à 3,2) | 5 (5 à 5) | 76 (69 à 83) | 1000017 |
+| S3 chiffré | 30 | 2,7 (2,6 à 2,9) | 38 (38 à 38) | 68 (68 à 72) | 1000021 |
 
 ![RTO par série et par décalage](rto.svg)
 

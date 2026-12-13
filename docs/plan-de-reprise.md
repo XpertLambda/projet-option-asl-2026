@@ -80,6 +80,8 @@ Médianes de 3 essais par condition, base de 1 000 000 de lignes (`docs/mesures/
 | S1 Velero, 1 h | 18,2 | environ 20 | décalage moins 8,5 s |
 | S2 `pg_dump` | 15,8 à 16,3 | environ 17,5 | décalage moins 0,5 à 1,4 s |
 | S3 WAL-G | 14,6 à 14,8 | environ 16 | phase plus 0,5 s |
+| Namespace seul sur A (S1-NS) | 35,2 (dont environ 16 s de suppression du namespace) | environ 37 | décalage moins 9,5 s |
+| S2 et S3 chiffrés | 16,3 et 14,9 | environ 18 et 16 | comme sans chiffrement |
 
 Perte moyenne attendue pour un sinistre à un instant quelconque : la moitié de la période (7,5 min pour S1 à 15 min,
 30 min pour S1 horaire, 30 s pour S3). **Le RTO de S3 est un minimum** : il croît avec l'âge de la sauvegarde de base

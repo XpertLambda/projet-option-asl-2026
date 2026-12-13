@@ -4,7 +4,7 @@ Projet d'option ASL-IA 2026-2027, Sujet 8 : Sauvegarde et reprise après sinistr
 Groupe : Ahmad SAAD, Amer EL JIBBAWE, Ali TERRO.
 
 **Version de travail : sections 1 à 4 du 25/11/2026, section 5 du 10/12/2026, à relire par les trois membres.**
-Sections prévues : 6 (extensions du J4), 7 (reproductibilité, J5), 8 (conclusion).
+Section 6 du 13/12/2026. Sections prévues : 7 (reproductibilité, J5), 8 (conclusion).
 
 | Section | Contenu |
 |---------|---------|
@@ -13,3 +13,4 @@ Sections prévues : 6 (extensions du J4), 7 (reproductibilité, J5), 8 (conclusi
 | [3. Choix](03-choix.md) | Décisions et leurs raisons, écarts avec le plan initial |
 | [4. Résultats](04-resultats.md) | État au J3, démonstrations, limites, suite |
 | [5. Mesures](05-mesures.md) | Mesures du J4 : RTO et RPO de S1, S2 et S3 |
+| [6. Extensions](06-extensions.md) | Verrouillage des objets, chiffrement, restauration d'un namespace |

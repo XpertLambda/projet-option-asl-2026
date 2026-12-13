@@ -1,0 +1,26 @@
+== [17:14:30] Mesures : 12 essais prévus, commit 69c848b, résultats dans /home/user/projet_option/src/results/mesures.csv
+[1/12] 17:14:30 S1-NS +90s rép. 0 chauffe oui, tentative 1 (écoulé 0 min)
+   enregistré : S1-NS,90,0,35.020,81.000,ok
+[2/12] 17:23:25 S1-NS +90s rép. 1 chauffe non, tentative 1 (écoulé 8 min)
+   enregistré : S1-NS,90,1,35.219,80.999,ok
+[3/12] 17:31:42 S1-NS +90s rép. 2 chauffe non, tentative 1 (écoulé 17 min)
+   enregistré : S1-NS,90,2,55.007,67.000,ok
+[4/12] 17:41:09 S1-NS +90s rép. 3 chauffe non, tentative 1 (écoulé 26 min)
+   enregistré : S1-NS,90,3,34.951,82.000,ok
+[5/12] 17:49:45 S2-C +90s rép. 0 chauffe oui, tentative 1 (écoulé 35 min)
+   enregistré : S2-C,90,0,16.930,90.000,ok
+[6/12] 17:55:16 S2-C +90s rép. 1 chauffe non, tentative 1 (écoulé 40 min)
+   enregistré : S2-C,90,1,16.300,90.000,ok
+[7/12] 18:01:40 S2-C +90s rép. 2 chauffe non, tentative 1 (écoulé 47 min)
+   enregistré : S2-C,90,2,17.674,89.000,ok
+[8/12] 18:07:50 S2-C +90s rép. 3 chauffe non, tentative 1 (écoulé 53 min)
+   enregistré : S2-C,90,3,14.656,89.000,ok
+[9/12] 18:13:55 S3-C +30s rép. 0 chauffe oui, tentative 1 (écoulé 59 min)
+   enregistré : S3-C,30,0,14.465,31.000,ok
+[10/12] 18:18:52 S3-C +30s rép. 1 chauffe non, tentative 1 (écoulé 64 min)
+   enregistré : S3-C,30,1,14.924,30.000,ok
+[11/12] 18:23:23 S3-C +30s rép. 2 chauffe non, tentative 1 (écoulé 68 min)
+   enregistré : S3-C,30,2,14.177,29.999,ok
+[12/12] 18:30:22 S3-C +30s rép. 3 chauffe non, tentative 1 (écoulé 75 min)
+   enregistré : S3-C,30,3,15.159,31.000,ok
+Terminé à 18:36:31, durée 82 min

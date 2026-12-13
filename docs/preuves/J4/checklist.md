@@ -1,6 +1,6 @@
 # Checklist J4 : extensions et mesures
 
-Établie le 10/12/2026. Échéance du jalon : vendredi 22/01/2027 18:00. **Statut : mesures faites, jalon à valider par le
+Établie le 10/12/2026, mise à jour le 13/12/2026 (extensions). Échéance du jalon : vendredi 22/01/2027 18:00. **Statut : mesures faites, jalon à valider par le
 groupe ; le tag `J4` n'est pas posé.**
 
 Critère du jalon : RTO et RPO mesurés pour plusieurs stratégies selon un protocole écrit à l'avance, plan de reprise
@@ -18,7 +18,10 @@ documenté.
 | Au moins 3 répétitions par condition, une chauffe écartée | Fait : 30 essais valides, 9 conditions x 3 | `results/mesures.csv` |
 | Plan de reprise documenté : rôles, étapes, commandes, RTO et RPO attendus | Fait | `docs/plan-de-reprise.md` |
 | Lecture des résultats et limites | Fait | `docs/mesures/lecture.md` |
-| Extensions facultatives (verrouillage des objets, `backup` sur une seconde machine, chiffrement, restauration d'un seul namespace) | **Non faites** | - |
+| Extension : verrouillage des objets (bucket COMPLIANCE, emplacement Velero `verrou`) | Fait, essai fonctionnel réussi (6 critères) | `docs/adr/0007-verrouillage-objets.md`, `verrou-2026-12-13.txt` |
+| Extension : chiffrement des sauvegardes de S2 et S3 | Fait, mesuré (S2-C, S3-C : 2 x 3 essais), chiffrement vérifié à chaque essai | `results/mesures.csv`, `docs/rapport/06-extensions.md` |
+| Extension : restauration d'un seul namespace | Fait, mesuré (S1-NS : 3 essais) | `scripts/restore-namespace.sh`, `docs/rapport/06-extensions.md` |
+| Extension : `backup` sur une seconde machine | Non faite (pas de seconde machine), limite documentée | `docs/plan-de-reprise.md` section 7 |
 
 ## Résultats
 Voir `docs/mesures/lecture.md`. RTO de 14,6 à 19,3 s selon la stratégie ; RPO de 11 s (S3) à 1 792 s (S1 horaire),
@@ -31,4 +34,6 @@ Voir `docs/mesures/lecture.md`. RTO de 14,6 à 19,3 s selon la stratégie ; RPO 
 - **Série préliminaire écartée** : elle comptait le nettoyage de cluster-b dans le RTO (`docs/preuves/J4/serie-preliminaire/`).
 - **5 essais invalides** (échanges de swap), refaits ; 0 essai incohérent.
 - Base de 1 000 000 de lignes, un seul hôte, 3 répétitions : voir `docs/mesures/lecture.md`.
-- Le README doit couvrir WAL-G, le bucket `pgbackups` et le cache d'images avant la reconstruction à l'aveugle du J5.
+- Extensions : 12 essais valides (avenant du 13/12), 0 incohérent ; 3 tentatives invalides de la première chauffe S1-NS
+  (défaut de synchronisation de Velero, corrigé), journaux dans `essais/` (`extensions-serie-arretee.txt`, `extensions-serie.txt`).
+- README complété le 13/12 (WAL-G, `pgbackups` créé par `make up`, cache d'images, extensions).

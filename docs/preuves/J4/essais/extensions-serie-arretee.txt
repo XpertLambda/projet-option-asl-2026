@@ -1,0 +1,9 @@
+== [16:42:27] Mesures : 12 essais prévus, commit 1a1c81b, résultats dans /home/user/projet_option/src/results/mesures.csv
+[1/12] 16:42:27 S1-NS +90s rép. 0 chauffe oui, tentative 1 (écoulé 0 min)
+   essai invalide : échec à l'étape « reprise » (ligne 167  code 1)
+[1/12] 16:49:00 S1-NS +90s rép. 0 chauffe oui, tentative 2 (écoulé 6 min)
+   essai invalide : échec à l'étape « reprise » (ligne 167  code 1)
+[1/12] 16:56:06 S1-NS +90s rép. 0 chauffe oui, tentative 3 (écoulé 13 min)
+   essai invalide : reprise sans résultat (voir le journal de l'essai)
+   ABANDONNÉ après 3 tentatives (1 de suite)
+[2/12] 17:01:30 S1-NS +90s rép. 1 chauffe non, tentative 1 (écoulé 19 min)
