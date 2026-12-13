@@ -1,7 +1,7 @@
 # Checklist J4 : extensions et mesures
 
-Établie le 10/12/2026, mise à jour le 13/12/2026 (extensions). Échéance du jalon : vendredi 22/01/2027 18:00. **Statut : mesures faites, jalon à valider par le
-groupe ; le tag `J4` n'est pas posé.**
+Établie le 10/12/2026, mise à jour le 13/12/2026 (extensions). Échéance du jalon : vendredi 22/01/2027 18:00. **Statut : J4 validé par le groupe le 13/12/2026**, avant l'échéance ;
+le tag `J4` est posé sur le commit qui contient cette checklist.
 
 Critère du jalon : RTO et RPO mesurés pour plusieurs stratégies selon un protocole écrit à l'avance, plan de reprise
 documenté.
