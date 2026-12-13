@@ -49,6 +49,10 @@ ETAPE="initialisation"
 invalide() { VALIDE=non; RAISON="$1"; echo "ESSAI INVALIDE : $RAISON"; ecrire_csv; exit 1; }
 on_err() { local rc=$? line=$1; trap - ERR; set +e; invalide "échec à l'étape « $ETAPE » (ligne $line, code $rc)"; }
 trap 'on_err $LINENO' ERR
+HOST_PID=""
+# Échantillonneurs arrêtés à toute sortie, y compris pour un essai invalide
+arreter_echantillons() { kill "$CPU_PID" "$HOST_PID" 2>/dev/null || true; }
+trap arreter_echantillons EXIT
 
 log "Essai $ESSAI : série $SERIE, décalage $OFF s, répétition $REP, chauffe $CHAUFFE, $ROWS lignes, commit $(git -C "$REPO" rev-parse --short HEAD)"
 
@@ -110,6 +114,19 @@ if [[ "$SERIE" == S1-15 || "$SERIE" == S1-60 ]]; then
   wait_for "emplacement de sauvegarde de cluster-b non disponible" bsl_b
 fi
 
+if [[ "$SERIE" == S1-NS ]]; then
+  # La reprise lit la sauvegarde sur cluster-a. Le premier passage de la synchronisation de Velero sur un cluster-a
+  # neuf (sauvegardes des instances précédentes dans le bucket) supprime comme orpheline une sauvegarde terminée
+  # pendant ce passage (observé le 13/12) : attendre deux synchronisations complètes avant la sauvegarde.
+  ETAPE="synchronisation des sauvegardes de cluster-a"
+  sync_a() { "${KUA[@]}" -n velero get backupstoragelocation default -o jsonpath='{.status.lastSyncedTime}' 2>/dev/null || true; }
+  sync_fait() { [[ -n "$(sync_a)" ]]; }
+  wait_for "aucune synchronisation des sauvegardes sur cluster-a" sync_fait
+  premiere="$(sync_a)"; sync_suivante() { [[ "$(sync_a)" != "$premiere" ]]; }
+  wait_for "pas de seconde synchronisation des sauvegardes sur cluster-a" sync_suivante
+  info "sauvegardes synchronisées sur cluster-a ($("${KUA[@]}" -n velero get backup --no-headers 2>/dev/null | wc -l) visibles)"
+fi
+
 ETAPE="sauvegarde"
 vm_ssh cluster-a 'vmstat -n 1 60' < /dev/null > "$LOGDIR/$ESSAI.vmstat" & CPU_PID=$!
 sleep 5
@@ -162,14 +179,14 @@ source "$CACHE_DIR/last-disaster.env"
 T0="$T0_EPOCH"; DEC="$(calc "$T0 - $REF")"
 
 ETAPE="reprise"
-set +e
+# Le code de retour de la reprise n'arrête pas l'essai (le piège ERR ignore set +e) : le résultat est lu dans la
+# ligne RESTORE, un contrôle échoué y est noté incoherent, une reprise sans ligne RESTORE rend l'essai invalide.
 case "$SERIE" in
-  S1-NS) out="$("$REPO/scripts/restore-namespace.sh" "$BACKUP_NAME" 2>&1)" ;;
-  S1-*) out="$(RECORD=no "$REPO/scripts/restore.sh" "$BACKUP_NAME" 2>&1)" ;;
-  S2*)  out="$("$REPO/scripts/restore-s2.sh" "$JOB" "$PREFIX" 2>&1)" ;;
-  S3*)  out="$("$REPO/scripts/restore-s3.sh" "$PREFIX" 2>&1)" ;;
+  S1-NS) out="$("$REPO/scripts/restore-namespace.sh" "$BACKUP_NAME" 2>&1)" || true ;;
+  S1-*) out="$(RECORD=no "$REPO/scripts/restore.sh" "$BACKUP_NAME" 2>&1)" || true ;;
+  S2*)  out="$("$REPO/scripts/restore-s2.sh" "$JOB" "$PREFIX" 2>&1)" || true ;;
+  S3*)  out="$("$REPO/scripts/restore-s3.sh" "$PREFIX" 2>&1)" || true ;;
 esac
-set -e
 printf '%s\n' "$out" | sed 's/^/   /'
 res="$(printf '%s\n' "$out" | grep '^RESTORE ' | tail -1 || true)"
 kill "$HOST_PID" 2>/dev/null || true; wait "$HOST_PID" 2>/dev/null || true
