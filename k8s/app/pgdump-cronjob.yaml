@@ -1,6 +1,6 @@
 # Stratégie S2 : pg_dump de la base toutes les 15 minutes, envoyé à MinIO (bucket pgbackups, dumps/<nom du Job>.dump)
 # avec "wal-g st" (binaire monté depuis /opt/projet/bin, infra/install-walg.sh). Format personnalisé (-Fc), déjà
-# compressé : envoi sans compression. Les mesures déclenchent un Job à la main :
+# compressé : envoi sans compression. Chiffré par WAL-G si le Secret pg-s3 porte une clé (CHIFFREMENT=oui). Les mesures déclenchent un Job à la main :
 #   kubectl -n app create job pgdump-<essai> --from=cronjob/pgdump
 # @POSTGRES_VERSION@ est remplacé au déploiement.
 apiVersion: batch/v1
@@ -29,7 +29,7 @@ spec:
                   debut=$(date +%s.%N)
                   pg_dump -Fc -f /tmp/dump
                   fin_dump=$(date +%s.%N)
-                  /opt/projet/bin/wal-g st put --no-compress --no-encrypt /tmp/dump "dumps/$JOB_NAME.dump"
+                  /opt/projet/bin/wal-g st put --no-compress /tmp/dump "dumps/$JOB_NAME.dump"
                   echo "DUMP nom=$JOB_NAME debut=$debut fin_dump=$fin_dump fin=$(date +%s.%N) octets=$(stat -c %s /tmp/dump)"
               env:
                 - name: JOB_NAME

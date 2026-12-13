@@ -4,7 +4,8 @@
 # au plus, chacune notée dans le CSV avec sa raison) ; trois essais abandonnés de suite arrêtent la série.
 # Détruit cluster-a à chaque essai (jamais backup). Longue durée (environ 6 h) : à lancer détaché, par exemple
 #   CONFIRM_DISASTER=yes setsid nohup ./scripts/measure-all.sh > ~/.cache/projet/mesures/mesure-all.txt 2>&1 &
-# Usage : CONFIRM_DISASTER=yes ./scripts/measure-all.sh [série ...]     (toutes les séries par défaut)
+# Usage : CONFIRM_DISASTER=yes ./scripts/measure-all.sh [série ...]     (S1-15 S2 S3 S1-60 par défaut ;
+#         extensions : S1-NS S2-C S3-C, à nommer)
 set -uo pipefail
 source "$(dirname "$0")/../infra/lib.sh"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -22,6 +23,9 @@ plan() {
       S2)    echo "S2 90 0 oui";      for r in 1 2 3; do for o in 90 810; do echo "S2 $o $r non"; done; done ;;
       S3)    echo "S3 30 0 oui";      for r in 1 2 3; do for o in 10 30 50; do echo "S3 $o $r non"; done; done ;;
       S1-60) for r in 1 2 3; do echo "S1-60 1800 $r non"; done ;;
+      # Extensions (avenant du 13/12) : une chauffe puis 3 répétitions, un seul décalage
+      S1-NS|S2-C) echo "$s 90 0 oui"; for r in 1 2 3; do echo "$s 90 $r non"; done ;;
+      S3-C)  echo "S3-C 30 0 oui";    for r in 1 2 3; do echo "S3-C 30 $r non"; done ;;
       *) die "série inconnue : $s" ;;
     esac
   done

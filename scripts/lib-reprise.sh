@@ -2,7 +2,8 @@
 # Fin commune des reprises S2 et S3 sur cluster-b (chargée par restore-s2.sh et restore-s3.sh, pas lancée seule).
 # Même logique que scripts/restore.sh : l'écrivain est à 0 réplique, contrôle de cohérence (verify.sh --t0), t1 posé
 # seulement si le contrôle réussit, puis écrivain remis à 1 et première nouvelle écriture relevée.
-# Variables attendues : K (kubectl de cluster-b), T0_EPOCH, LAST_EPOCH ; argument : libellé de la sauvegarde.
+# Variables attendues : K (kubectl du cluster de reprise), T0_EPOCH, LAST_EPOCH ; CIBLE : cluster de reprise
+# (cluster-b par défaut, cluster-a pour la restauration d'un namespace) ; argument : libellé de la sauvegarde.
 
 awk_calc() { awk "BEGIN { printf \"%.3f\", $1 }"; }
 
@@ -18,7 +19,7 @@ finir_reprise() {
     info "events_id_seq après restauration : lecture impossible"
   fi
   set +e
-  out="$("$(dirname "$0")/verify.sh" cluster-b --t0 "$T0_EPOCH" 2>&1)"; vrc=$?
+  out="$("$(dirname "$0")/verify.sh" "${CIBLE:-cluster-b}" --t0 "$T0_EPOCH" 2>&1)"; vrc=$?
   set -e
   printf '%s\n' "$out" | sed 's/^/   /'
   vline="$(printf '%s\n' "$out" | grep '^VERIFY ' | tail -1 || true)"
@@ -36,8 +37,8 @@ finir_reprise() {
     }
     local end=$(( SECONDS + WAIT_SECONDS ))
     until new_row; do (( SECONDS < end )) || break; sleep 0.5; done
-    if new_row; then rto_w="$(awk_calc "$(date +%s.%N) - $T0_EPOCH")"; info "première nouvelle écriture sur cluster-b : $rto_w s après t0"
-    else info "aucune nouvelle écriture sur cluster-b après $WAIT_TIMEOUT"; fi
+    if new_row; then rto_w="$(awk_calc "$(date +%s.%N) - $T0_EPOCH")"; info "première nouvelle écriture sur ${CIBLE:-cluster-b} : $rto_w s après t0"
+    else info "aucune nouvelle écriture sur ${CIBLE:-cluster-b} après $WAIT_TIMEOUT"; fi
   else
     info "contrôle échoué : t1 non posé, écrivain laissé à 0 réplique, essai noté incohérent"
   fi

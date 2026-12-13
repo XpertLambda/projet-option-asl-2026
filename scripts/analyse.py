@@ -15,10 +15,12 @@ from collections import defaultdict
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
-SERIES = ["S1-15", "S1-60", "S2", "S3"]
-COULEURS = {"S1-15": "#2a6fb0", "S1-60": "#7b4fa3", "S2": "#c4721a", "S3": "#2e8b57"}
+SERIES = ["S1-15", "S1-60", "S2", "S3", "S1-NS", "S2-C", "S3-C"]
+COULEURS = {"S1-15": "#2a6fb0", "S1-60": "#7b4fa3", "S2": "#c4721a", "S3": "#2e8b57",
+            "S1-NS": "#5a8fc8", "S2-C": "#e0a050", "S3-C": "#6cbf8c"}
 NOMS = {"S1-15": "S1, Velero toutes les 15 min", "S1-60": "S1, Velero toutes les heures",
-        "S2": "S2, pg_dump", "S3": "S3, WAL-G"}
+        "S2": "S2, pg_dump", "S3": "S3, WAL-G", "S1-NS": "S1, namespace seul sur A",
+        "S2-C": "S2 chiffré", "S3-C": "S3 chiffré"}
 
 
 def nombre(texte):
@@ -139,9 +141,11 @@ def graphique(chemin, resume, champ, titre_y, titre, log=False):
         out.append(f'<text x="{cx}" y="{h - b + 18}" text-anchor="middle" fill="#333">{s}</text>')
         out.append(f'<text x="{cx}" y="{h - b + 33}" text-anchor="middle" fill="#666">+{dec} s</text>')
     out.append(f'<line x1="{g}" x2="{g}" y1="40" y2="{h - b}" stroke="#888"/><line x1="{g}" x2="{l - d}" y1="{h - b}" y2="{h - b}" stroke="#888"/>')
-    for i, s in enumerate(SERIES):
-        out.append(f'<circle cx="{g + 20 + i * 205}" cy="{h - 24}" r="5" fill="{COULEURS[s]}"/>'
-                   f'<text x="{g + 30 + i * 205}" y="{h - 20}" fill="#333">{NOMS[s]}</text>')
+    presentes = [s for s in SERIES if any(x["cle"][0] == s for x in resume)]
+    for i, s in enumerate(presentes):
+        lx, ly = g + 20 + (i % 4) * 205, h - 34 + (i // 4) * 18
+        out.append(f'<circle cx="{lx}" cy="{ly - 4}" r="5" fill="{COULEURS[s]}"/>'
+                   f'<text x="{lx + 10}" y="{ly}" fill="#333">{NOMS[s]}</text>')
     out.append("</svg>")
     chemin.write_text("\n".join(out), encoding="utf-8")
 

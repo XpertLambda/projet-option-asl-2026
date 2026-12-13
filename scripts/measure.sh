@@ -3,16 +3,25 @@
 # sauvegarde de la stratégie déclenchée à un instant connu, sinistre au décalage voulu, reprise sur cluster-b,
 # résultat ajouté à results/mesures.csv. Tout échec est noté comme essai invalide, avec sa raison.
 # Détruit cluster-a (jamais backup). Usage :
-#   CONFIRM_DISASTER=yes ./scripts/measure.sh <S1-15|S1-60|S2|S3> <décalage_s> <répétition> <chauffe : oui|non>
+#   CONFIRM_DISASTER=yes ./scripts/measure.sh <série> <décalage_s> <répétition> <chauffe : oui|non>
+# Séries : S1-15, S1-60, S2, S3 ; extensions (avenant du 13/12) : S1-NS (namespace app supprimé sur cluster-a,
+# restauré seul sur cluster-a), S2-C et S3-C (S2 et S3 avec sauvegardes chiffrées par WAL-G).
 # Décalage : secondes après le début de la sauvegarde (S1, S2) ou après la fermeture du segment de WAL (S3).
 # Variables : ROWS (1000000 par défaut ; autre valeur = répétition à blanc), MESURES_CSV, MESURES_LOGDIR.
 set -Eeuo pipefail
 source "$(dirname "$0")/../infra/lib.sh"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
-[[ $# -eq 4 ]] || die "usage : $0 <S1-15|S1-60|S2|S3> <décalage_s> <répétition> <chauffe : oui|non>"
+[[ $# -eq 4 ]] || die "usage : $0 <S1-15|S1-60|S1-NS|S2|S3|S2-C|S3-C> <décalage_s> <répétition> <chauffe : oui|non>"
 SERIE="$1"; OFF="$2"; REP="$3"; CHAUFFE="$4"
-case "$SERIE" in S1-15|S1-60|S2|S3) ;; *) die "série inconnue : $SERIE";; esac
+case "$SERIE" in
+  S1-15|S1-60|S1-NS) STRAT=S1 ;;
+  S2|S2-C) STRAT=S2 ;;
+  S3|S3-C) STRAT=S3 ;;
+  *) die "série inconnue : $SERIE";;
+esac
+CHIFFREMENT=non; [[ "$SERIE" == *-C ]] && CHIFFREMENT=oui
+export CHIFFREMENT                        # lu par k8s/app/pg-s3-secret.sh (cluster-a ici, cluster-b à la reprise)
 [[ "$OFF" =~ ^[0-9]+$ && "$REP" =~ ^[0-9]+$ && "$CHAUFFE" =~ ^(oui|non)$ ]] || die "arguments invalides"
 [[ "${CONFIRM_DISASTER:-}" == yes ]] || die "l'essai détruit cluster-a : relancer avec CONFIRM_DISASTER=yes"
 
@@ -71,11 +80,11 @@ ETAPE="reconstruction de cluster-a"
 make --no-print-directory -C "$REPO" up
 "${VA[@]}" schedule pause app-15min >/dev/null     # aucune sauvegarde planifiée pendant l'essai
 
-if [[ "$SERIE" == S2 || "$SERIE" == S3 ]]; then
+if [[ "$STRAT" == S2 || "$STRAT" == S3 ]]; then
   ETAPE="outillage S2/S3"
   "$REPO/infra/install-walg.sh" cluster-a; "$REPO/infra/install-walg.sh" cluster-b
   "$REPO/k8s/app/pg-s3-secret.sh" cluster-a "$PREFIX"
-  if [[ "$SERIE" == S2 ]]; then
+  if [[ "$STRAT" == S2 ]]; then
     sed "s|@POSTGRES_VERSION@|$(ver postgres_version)|" "$REPO/k8s/app/pgdump-cronjob.yaml" | "${KUA[@]}" apply -f - >/dev/null
     "${KUA[@]}" -n app patch cronjob pgdump -p '{"spec":{"suspend":true}}' >/dev/null
   else
@@ -88,11 +97,11 @@ ETAPE="pré-remplissage et contrôle de cluster-a"
 "$REPO/scripts/verify.sh" cluster-a | grep '^VERIFY' || invalide "contrôle de cohérence de cluster-a en échec avant la sauvegarde"
 # shellcheck disable=SC2016
 pgq() { "${KUA[@]}" -n app exec -i postgres-0 -c postgres -- sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -X -At'; }
-if [[ "$SERIE" == S3 ]]; then
+if [[ "$STRAT" == S3 ]]; then
   [[ "$(pgq <<<"SELECT failed_count FROM pg_stat_archiver")" == 0 ]] || invalide "archivage des WAL en échec avant la sauvegarde de base"
 fi
 
-if [[ "$SERIE" == S1-* ]]; then
+if [[ "$SERIE" == S1-15 || "$SERIE" == S1-60 ]]; then
   ETAPE="redémarrage de Velero sur cluster-b (cache Kopia vidé)"
   "${KUB[@]}" -n velero rollout restart deploy/velero ds/node-agent >/dev/null
   "${KUB[@]}" -n velero rollout status deploy/velero --timeout="$WAIT_TIMEOUT" >/dev/null
@@ -106,8 +115,8 @@ vm_ssh cluster-a 'vmstat -n 1 60' < /dev/null > "$LOGDIR/$ESSAI.vmstat" & CPU_PI
 sleep 5
 vmstat 1 > "$LOGDIR/$ESSAI.hostvmstat" & HOST_PID=$!      # activité de swap de l'hôte pendant la fenêtre mesurée (audit)
 TB="$(now)"; log "T_b = $TB ($(date -u -d "@${TB%.*}" +%FT%TZ))"
-case "$SERIE" in
-  S1-*)
+case "$STRAT" in
+  S1)
     BACKUP_NAME="m-$ID"
     "${VA[@]}" backup create "$BACKUP_NAME" --from-schedule app-15min --wait >/dev/null
     B_DUR="$(calc "$(now) - $TB")"
@@ -147,17 +156,18 @@ awk -v r="$reste" 'BEGIN { exit !(r > 0) }' || invalide "décalage déjà dépas
 info "sinistre dans $reste s (T_b ou segment + $OFF s)"; sleep "$reste"
 
 ETAPE="sinistre"
-"$REPO/scripts/disaster.sh"
+if [[ "$SERIE" == S1-NS ]]; then "$REPO/scripts/disaster.sh" --namespace; else "$REPO/scripts/disaster.sh"; fi
 # shellcheck source=/dev/null
 source "$CACHE_DIR/last-disaster.env"
 T0="$T0_EPOCH"; DEC="$(calc "$T0 - $REF")"
 
-ETAPE="reprise sur cluster-b"
+ETAPE="reprise"
 set +e
 case "$SERIE" in
+  S1-NS) out="$("$REPO/scripts/restore-namespace.sh" "$BACKUP_NAME" 2>&1)" ;;
   S1-*) out="$(RECORD=no "$REPO/scripts/restore.sh" "$BACKUP_NAME" 2>&1)" ;;
-  S2)   out="$("$REPO/scripts/restore-s2.sh" "$JOB" "$PREFIX" 2>&1)" ;;
-  S3)   out="$("$REPO/scripts/restore-s3.sh" "$PREFIX" 2>&1)" ;;
+  S2*)  out="$("$REPO/scripts/restore-s2.sh" "$JOB" "$PREFIX" 2>&1)" ;;
+  S3*)  out="$("$REPO/scripts/restore-s3.sh" "$PREFIX" 2>&1)" ;;
 esac
 set -e
 printf '%s\n' "$out" | sed 's/^/   /'
@@ -172,7 +182,28 @@ field() { sed -n "s/.* $1=\([^ ]*\).*/\1/p" <<<"$res"; }
 T1="$(field t1)"; [[ "$T1" != non_pose ]] || T1=""
 RTO="$(field rto_s)"; RPO="$(field rpo_s)"; ROWS_B="$(field rows_restored)"; STATUT="$(field status)"; RTO_W="$(field rto_ecriture_s)"
 LASTVAL="$(printf '%s\n' "$out" | sed -n 's/.*last_value=\([0-9]*\).*/\1/p' | tail -1)"
-[[ "$STATUT" == ok ]] || RAISON="contrôle de cohérence en échec sur cluster-b (essai conservé comme échec)"
+[[ "$STATUT" == ok ]] || RAISON="contrôle de cohérence en échec (essai conservé comme échec)"
+
+# Séries chiffrées : l'objet stocké doit être illisible sans la clé et lisible avec (hors de la fenêtre chronométrée).
+# Lecture des premiers octets avec le binaire WAL-G de l'hôte (infra/install-walg.sh), identifiants de ~/.config/projet/.
+walg_hote() (
+  # shellcheck disable=SC1091
+  source "$CONF_DIR/pgbackups-minio.env"; source "$CONF_DIR/walg-chiffrement.env"
+  local ip; ip="$(vm_ip backup)"
+  export WALG_S3_PREFIX="s3://pgbackups/$PREFIX" AWS_ENDPOINT="http://$ip:9000" AWS_S3_FORCE_PATH_STYLE=true \
+    AWS_REGION=us-east-1 AWS_ACCESS_KEY_ID="$PG_ACCESS_KEY" AWS_SECRET_ACCESS_KEY="$PG_SECRET_KEY" \
+    WALG_LIBSODIUM_KEY WALG_LIBSODIUM_KEY_TRANSFORM=hex
+  "$CACHE_DIR/wal-g.$(ver walg_version)" "$@"
+)
+entete() { { walg_hote st cat "$@" 2>/dev/null || true; } | head -c 4 | od -An -tx1 | tr -d ' \n'; }   # tube coupé par head : sans échec
+if [[ "$CHIFFREMENT" == oui ]]; then
+  ETAPE="contrôle du chiffrement"
+  if [[ "$STRAT" == S2 ]]; then OBJ="dumps/$JOB.dump"; MAGIE=5047444d            # « PGDM », début d'un dump -Fc
+  else OBJ="wal_005/$({ walg_hote st ls wal_005 2>/dev/null || true; } | { grep -o '[0-9A-F]\{24\}\.lz4' || true; } | head -1)"; MAGIE=04224d18; fi  # trame lz4
+  brut="$(entete "$OBJ")"; clair="$(entete --decrypt "$OBJ")"
+  info "chiffrement de $OBJ : octets stockés $brut, déchiffrés $clair (attendu en clair : $MAGIE)"
+  [[ -n "$brut" && "$brut" != "$MAGIE" && "$clair" == "$MAGIE" ]] || invalide "chiffrement non vérifié pour $OBJ (stocké $brut, déchiffré $clair)"
+fi
 trap - ERR
 ecrire_csv
 log "Essai $ESSAI enregistré : RTO ${RTO:-aucun} s, RPO ${RPO:-aucun} s, décalage mesuré $DEC s, statut $STATUT"

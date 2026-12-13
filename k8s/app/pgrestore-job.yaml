@@ -18,7 +18,7 @@ spec:
             - |
               export PGHOST=postgres PGUSER="$POSTGRES_USER" PGDATABASE="$POSTGRES_DB" PGPASSWORD="$POSTGRES_PASSWORD"
               debut=$(date +%s.%N)
-              /opt/projet/bin/wal-g st get --no-decompress --no-decrypt "dumps/@DUMP@.dump" /tmp/dump
+              /opt/projet/bin/wal-g st get --no-decompress "dumps/@DUMP@.dump" /tmp/dump
               fin_telechargement=$(date +%s.%N)
               pg_restore --no-owner --clean --if-exists -d "$POSTGRES_DB" /tmp/dump
               echo "RESTAURATION dump=@DUMP@ debut=$debut fin_telechargement=$fin_telechargement fin=$(date +%s.%N)"
