@@ -165,3 +165,24 @@ Datées, avec leur raison. Le texte ci-dessus est celui du 25/11 sauf les lignes
 - **Série terminée.** Série finale du 09/12 23:13 au 10/12 04:56 (343 min, 35 lignes dont 30 valides et 5 invalides pour échanges
   de swap), plus le rattrapage d'un essai S2 jusqu'à 05:02. 0 essai incohérent. Résultats : `resultats.md` et `lecture.md`.
   Durée réelle proche de l'estimation de la section 10 (5 h 50), allongée par les incidents.
+
+**13/12/2026 : avenant pour les extensions du J4 (écrit avant leur mise en oeuvre et leur mesure)**
+- **Séries ajoutées**, mêmes règles que les séries principales (1 000 000 de lignes, cluster-a reconstruit avant chaque
+  essai, critère strict, 3 répétitions et une chauffe écartée, essais invalides refaits, incohérents comptés comme échecs) :
+
+  | Série | Scénario | Décalage | Question |
+  |-------|----------|----------|----------|
+  | `S1-NS` | sinistre logique : le namespace `app` est supprimé sur cluster-a (la VM reste) ; restauration Velero du seul namespace `app` (`--include-namespaces app`) sur cluster-a même | 90 s après T_b | temps de reprise sans reconstruire de cluster |
+  | `S2-C` | S2 avec dumps chiffrés par WAL-G (libsodium) | 90 s après T_b | coût du chiffrement sur la sauvegarde et le RTO |
+  | `S3-C` | S3 avec sauvegarde de base et WAL chiffrés | 30 s après la fermeture du segment | idem pour S3 |
+
+- **S1-NS** : t0 est relevé juste avant `kubectl delete namespace app` (dernière écriture lue juste avant, en lecture
+  seule) ; la suppression complète du namespace (volume compris) compte dans le RTO. Le contrôle de cohérence porte sur
+  cluster-a. Comparaison : S1-15 à +90 s.
+- **S2-C, S3-C** : clé de 32 octets générée une fois hors Git (`~/.config/projet/walg-chiffrement.env`), passée par le
+  Secret `pg-s3`. Avant la série, contrôle que l'objet stocké est illisible sans la clé. Comparaison : S2 à +90 s et
+  S3 à +30 s de la série principale.
+- **Verrouillage des objets** (ADR 0007) : essai fonctionnel, sans mesure de RTO (même restauration que S1). Critères :
+  sauvegarde terminée dans le bucket verrouillé, suppression définitive d'une version refusée pour l'utilisateur
+  Velero et pour l'administrateur pendant la rétention, restauration sur cluster-b réussie.
+- **Durée estimée** : 12 essais, environ 1 h 30.
