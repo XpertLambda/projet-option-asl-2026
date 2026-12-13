@@ -96,6 +96,7 @@ make destroy-all CONFIRM_DESTROY_BACKUP=yes    # tout, y compris backup et le r�
 | `~/.config/projet/velero-minio.env` | Identifiants de l'utilisateur Velero (limité au bucket `velero`) |
 | `~/.config/projet/velero-repo.env` | Mot de passe du dépôt Kopia, identique sur A et B |
 | `~/.config/projet/pgbackups-minio.env` | Identifiants de l'utilisateur `pgbackups` (limité au bucket `pgbackups`, S2 et S3) |
+| `~/.config/projet/walg-chiffrement.env` | Clé de chiffrement de WAL-G (séries `S2-C`, `S3-C`), créée au premier usage |
 | `~/.config/projet/postgres.env` | Mot de passe PostgreSQL |
 | `~/.config/projet/ssh/id_ed25519` | Clé SSH des VM (utilisateur `ubuntu`) |
 | `~/.kube/cluster-a.yaml`, `cluster-b.yaml` | Kubeconfig des clusters |
@@ -172,3 +173,17 @@ Pour S2 et S3, `measure.sh` prépare tout lui-même : WAL-G sur les deux VM (`./
 empreinte de `versions.yaml`), Secret `pg-s3` avec un préfixe propre à l'essai (`./k8s/app/pg-s3-secret.sh`), CronJob
 `pg_dump` (S2) ou archivage des WAL (`./k8s/app/archivage-wal.sh`, S3). Le bucket `pgbackups` est créé par `make up`.
 Reprises à la main : `scripts/restore-s2.sh` et `scripts/restore-s3.sh` (voir `docs/plan-de-reprise.md`).
+
+### Extensions du J4
+```bash
+make verrou                          # bucket velero-verrou verrouillé (COMPLIANCE 3 jours) et emplacement Velero "verrou" (ADR 0007)
+./scripts/test-verrou.sh             # sauvegarde verrouillée, suppressions refusées, restauration sur cluster-b
+CONFIRM_DISASTER=yes setsid nohup ./scripts/measure-all.sh S1-NS S2-C S3-C > ~/.cache/projet/mesures/extensions.txt 2>&1 &
+                                     # namespace seul restauré sur A, S2 et S3 chiffrés (environ 1 h 30)
+```
+- `S1-NS` : `scripts/disaster.sh --namespace` supprime seulement le namespace `app` de cluster-a ;
+  `scripts/restore-namespace.sh` le restaure seul (`--include-namespaces app`) sur cluster-a.
+- `S2-C`, `S3-C` : `CHIFFREMENT=oui ./k8s/app/pg-s3-secret.sh <cluster> <préfixe>` ajoute la clé de WAL-G
+  (`~/.config/projet/walg-chiffrement.env`, générée au premier usage). **Sans cette clé, les sauvegardes chiffrées
+  sont illisibles** : la copier hors de l'hôte avec les autres secrets.
+- Une rétention COMPLIANCE ne se raccourcit pas : les objets de `velero-verrou` restent 3 jours, même pour l'administrateur.

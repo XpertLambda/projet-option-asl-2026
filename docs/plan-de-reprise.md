@@ -52,6 +52,19 @@ commandes manuelles.
    `SELECT pg_is_in_recovery()` = `f`.
 3. Contrôler (section 5), écrivain à 1 réplique.
 
+### Namespace `app` supprimé, cluster-a intact (sinistre logique)
+1. Pas de reprise sur cluster-b : restaurer le seul namespace sur cluster-a.
+2. `./scripts/restore-namespace.sh [<sauvegarde>]` ; manuel : `velero --kubeconfig ~/.kube/cluster-a.yaml restore create
+   --from-backup <nom> --include-namespaces app --resource-modifier-configmap restore-writer-zero --wait`.
+3. Contrôler sur cluster-a (`./scripts/verify.sh cluster-a --t0 <t0>`), écrivain à 1 réplique.
+
+### Sauvegardes verrouillées et chiffrées (extensions)
+- Si les sauvegardes du bucket `velero` ont été effacées : restaurer depuis l'emplacement `verrou` (bucket
+  `velero-verrou`, ADR 0007), même procédure que S1 avec une sauvegarde de cet emplacement. Les versions supprimées
+  restent stockées pendant la rétention : l'administrateur MinIO peut retirer les marqueurs de suppression.
+- Sauvegardes S2 ou S3 chiffrées : `CHIFFREMENT=oui ./k8s/app/pg-s3-secret.sh cluster-b <préfixe>` avant la reprise.
+  Sans la clé (`~/.config/projet/walg-chiffrement.env`), ces sauvegardes sont perdues.
+
 ## 5. Contrôle avant de rouvrir le service
 `./scripts/verify.sh cluster-b --t0 <secondes epoch du sinistre>` : au moins une ligne, aucun `id` en double, `ts`
 croissant avec l'`id`, aucun écart de plus de 5 s, aucune ligne postérieure au sinistre. Si le contrôle échoue : ne
