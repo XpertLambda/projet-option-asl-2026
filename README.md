@@ -26,13 +26,14 @@ Détails : [docs/architecture.md](docs/architecture.md)
 - `docs/plan.md` : plan de travail, rôles, calendrier
 - `docs/risques.md` : registre des risques
 - `docs/journal/` : journal de séance (AAAA-MM-JJ.md)
-- `docs/mesures/` : protocole de mesure du J4 et calibration
-- `docs/rapport/` : rapport (jalons J1 à J3)
+- `docs/mesures/` : protocole de mesure du J4, calibration, résultats et graphiques
+- `docs/plan-de-reprise.md` : plan de reprise après sinistre (rôles, procédures, temps mesurés)
+- `docs/rapport/` : rapport du projet
 - `docs/preuves/` : preuves et checklists des jalons
-- `infra/` : préparation de l'hôte, création des VM (libvirt, cloud-init) et installation de k3s
-- `k8s/` : manifestes Kubernetes (application, Velero)
-- `scripts/` : sinistre, restauration, mesures RTO/RPO
-- `results/runs.csv` : un essai de sinistre et reprise par ligne
+- `infra/` : préparation de l'hôte, création des VM (libvirt, cloud-init), MinIO, k3s, WAL-G
+- `k8s/` : manifestes Kubernetes (application, Velero, outils de S2 et S3)
+- `scripts/` : sinistre, restauration, mesures RTO/RPO, analyse
+- `results/runs.csv` : un sinistre de démonstration par ligne ; `results/mesures.csv` : un essai de mesure par ligne
 - `Makefile`, `versions.yaml` : cibles et versions figées
 
 ## Jalons
@@ -76,7 +77,7 @@ make smoke     # test de fumée : sauvegarde sur A, visible depuis B
 | `check` | `infra/check-host.sh` | L'hôte est prêt (lecture seule) |
 | `network` | `infra/create-storage.sh`, `infra/create-network.sh` | Pools libvirt et réseau `dr-net` (192.168.100.0/24, réservations DHCP) |
 | `vms` | `infra/create-vm.sh` | VM `backup`, `cluster-a`, `cluster-b` (image Ubuntu + cloud-init) |
-| `minio` | `infra/install-minio.sh` | MinIO figé sur `backup`, bucket `velero` versionné, utilisateur limité au bucket |
+| `minio` | `infra/install-minio.sh`, `infra/install-minio-pg.sh` | MinIO figé sur `backup`, bucket `velero` versionné et bucket `pgbackups` (S2, S3), chacun avec son utilisateur limité à ce bucket |
 | `k3s` | `infra/install-k3s.sh` | k3s figé sur A et B, kubeconfig dans `~/.kube/` |
 | `app` | `k8s/app/deploy.sh` | PostgreSQL + écrivain (1 ligne par seconde) sur A |
 | `velero` | `k8s/velero/install-velero.sh` | Velero + Kopia sur A (lecture/écriture) et B (lecture seule) |
@@ -94,17 +95,18 @@ make destroy-all CONFIRM_DESTROY_BACKUP=yes    # tout, y compris backup et le r�
 | `~/.config/projet/minio.env` | Identifiants administrateur MinIO |
 | `~/.config/projet/velero-minio.env` | Identifiants de l'utilisateur Velero (limité au bucket `velero`) |
 | `~/.config/projet/velero-repo.env` | Mot de passe du dépôt Kopia, identique sur A et B |
+| `~/.config/projet/pgbackups-minio.env` | Identifiants de l'utilisateur `pgbackups` (limité au bucket `pgbackups`, S2 et S3) |
 | `~/.config/projet/postgres.env` | Mot de passe PostgreSQL |
 | `~/.config/projet/ssh/id_ed25519` | Clé SSH des VM (utilisateur `ubuntu`) |
 | `~/.kube/cluster-a.yaml`, `cluster-b.yaml` | Kubeconfig des clusters |
-| `~/.cache/projet/` | Binaires MinIO et mc archivés (leur source amont a disparu) |
+| `~/.cache/projet/` | Binaires MinIO, mc et WAL-G archivés, cache des images (`images/`), journaux des essais (`mesures/`) ; pas de secret |
 
 Ces fichiers sont générés au premier `make up`. Perdre `~/.config/projet/` après une
 sauvegarde rend celle-ci illisible : le copier hors de l'hôte avec les sauvegardes.
 
 ## Versions
 Toutes les versions sont figées dans [versions.yaml](versions.yaml) : image Ubuntu (empreinte),
-k3s, Velero et plugin AWS, MinIO et mc (empreintes), PostgreSQL.
+k3s, Velero et plugin AWS, MinIO et mc (empreintes), PostgreSQL, WAL-G (empreinte).
 
 ## Points manuels et pièges connus
 - Le mot de passe `sudo` n'est demandé que pour `infra/setup-host.sh` (installation des paquets).
@@ -163,6 +165,10 @@ CONFIRM_DISASTER=yes setsid nohup ./scripts/measure-all.sh > ~/.cache/projet/mes
 make analyse                         # médianes, minimum et maximum, graphiques SVG
 ```
 Chaque essai détruit puis reconstruit cluster-a (jamais `backup`) ; l'hôte doit rester allumé et au repos.
-`ROWS=20000` permet une répétition à blanc (avec `MESURES_CSV` vers un autre fichier). Pour S2 et S3 :
-`./infra/install-walg.sh <cluster>` et `./infra/install-minio-pg.sh` préparent WAL-G et le bucket `pgbackups` ;
-`scripts/restore-s2.sh` et `scripts/restore-s3.sh` font les reprises sur cluster-b.
+`ROWS=20000` permet une répétition à blanc (avec `MESURES_CSV` et `MESURES_LOGDIR` vers d'autres fichiers), par
+exemple `ROWS=20000 MESURES_CSV=/tmp/essai.csv MESURES_LOGDIR=/tmp/essais CONFIRM_DISASTER=yes ./scripts/measure.sh S3 10 1 non`.
+
+Pour S2 et S3, `measure.sh` prépare tout lui-même : WAL-G sur les deux VM (`./infra/install-walg.sh <vm>`, version et
+empreinte de `versions.yaml`), Secret `pg-s3` avec un préfixe propre à l'essai (`./k8s/app/pg-s3-secret.sh`), CronJob
+`pg_dump` (S2) ou archivage des WAL (`./k8s/app/archivage-wal.sh`, S3). Le bucket `pgbackups` est créé par `make up`.
+Reprises à la main : `scripts/restore-s2.sh` et `scripts/restore-s3.sh` (voir `docs/plan-de-reprise.md`).

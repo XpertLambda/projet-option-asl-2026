@@ -41,6 +41,7 @@ k3s:
 
 minio:
 	@$(I)/install-minio.sh
+	@$(I)/install-minio-pg.sh
 
 app:
 	@$(K)/app/deploy.sh cluster-a
